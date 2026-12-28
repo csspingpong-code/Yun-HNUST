@@ -1,0 +1,177 @@
+{
+ "a1": [
+  "leafy_grass",
+  1024,
+  1024
+ ],
+ "n1": [
+  "leafy_grass",
+  1024,
+  1024
+ ],
+ "a2": [
+  "asphalt_02",
+  1024,
+  1024
+ ],
+ "n2": [
+  "asphalt_02",
+  1024,
+  1024
+ ],
+ "a3": [
+  "concrete_pavement_02",
+  1024,
+  1024
+ ],
+ "n3": [
+  "concrete_pavement_02",
+  1024,
+  1024
+ ],
+ "a4": [
+  "brick_wall_10",
+  1024,
+  1024
+ ],
+ "n4": [
+  "brick_wall_10",
+  1024,
+  1024
+ ],
+ "a5": [
+  "grey_plaster_02",
+  1024,
+  1024
+ ],
+ "n5": [
+  "grey_plaster_02",
+  1024,
+  1024
+ ],
+ "a6": [
+  "bark_willow_02",
+  1024,
+  1024
+ ],
+ "n6": [
+  "bark_willow_02",
+  1024,
+  1024
+ ],
+ "a7": [
+  "oak_wood_planks",
+  1024,
+  1024
+ ],
+ "n7": [
+  "oak_wood_planks",
+  1024,
+  1024
+ ],
+ "a8": [
+  "grey_roof_tiles",
+  1024,
+  1024
+ ],
+ "n8": [
+  "grey_roof_tiles",
+  1024,
+  1024
+ ],
+ "a9": [
+  "lichen_rock",
+  1024,
+  1024
+ ],
+ "n9": [
+  "lichen_rock",
+  1024,
+  1024
+ ],
+ "a10": [
+  "pavement_02",
+  1024,
+  1024
+ ],
+ "n10": [
+  "pavement_02",
+  1024,
+  1024
+ ],
+ "a11": [
+  "snow_03",
+  1024,
+  1024
+ ],
+ "n11": [
+  "snow_03",
+  1024,
+  1024
+ ],
+ "a12": [
+  "grass_ground",
+  1024,
+  1024
+ ],
+ "n12": [
+  "grass_ground",
+  1024,
+  1024
+ ],
+ "a13": [
+  "granite_tile_03",
+  1024,
+  1024
+ ],
+ "n13": [
+  "granite_tile_03",
+  1024,
+  1024
+ ],
+ "a14": [
+  "clean_asphalt",
+  1024,
+  1024
+ ],
+ "n14": [
+  "clean_asphalt",
+  1024,
+  1024
+ ],
+ "a15": [
+  "japanese_camphor_bark",
+  1024,
+  1024
+ ],
+ "n15": [
+  "japanese_camphor_bark",
+  1024,
+  1024
+ ],
+ "sky0": [
+  "kloofendal_48d_partly_cloudy_puresky",
+  8192,
+  4096
+ ],
+ "sky1": [
+  "qwantani_sunset_puresky",
+  8192,
+  4096
+ ],
+ "sky2": [
+  "qwantani_dusk_2_puresky",
+  8192,
+  4096
+ ],
+ "sky3": [
+  "kloofendal_overcast_puresky",
+  8192,
+  4096
+ ],
+ "sky4": [
+  "qwantani_night_puresky",
+  8192,
+  4096
+ ]
+}

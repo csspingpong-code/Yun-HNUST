@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" fill="none">
+  <defs>
+    <linearGradient id="distant" x2="0" y2="1">
+      <stop stop-color="#94b6d6"/><stop offset="1" stop-color="#d9e8f5" stop-opacity=".2"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#95bad8" stop-opacity=".76"/><stop offset="1" stop-color="#c2deef" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="sun">
+      <stop offset=".35" stop-color="#fff9e5"/><stop offset="1" stop-color="#fff9e5" stop-opacity="0"/>
+    </radialGradient>
+    <path id="bird" d="M0 4q6-1 10 4 2-6 12-8-9 5-11 11Q5 5 0 4" fill="#456c8b"/>
+    <g id="tree">
+      <path d="M-1 0v-27l-11-12 11 9 1-21 2 26 13-12L2-21 1 0Z" fill="currentColor"/>
+      <path d="M-8-31c-5 3-15 2-15-5-9-2-8-14 1-16-4-5 1-11 6-10 3-8 10-8 15-6 7-10 20-2 19 4 7-1 12 6 10 11 8 5 5 15-2 16 1 7-12 9-16 6-5 5-14 3-18 0Z" fill="currentColor" opacity=".91"/>
+      <path d="M-31-40q4-9 13-6 3-11 15-8 9-10 16 0 8-3 11 7 8 6-3 12H-22Z" fill="currentColor" opacity=".58"/>
+    </g>
+    <g id="grove">
+      <use href="#tree" transform="translate(-50 1) scale(.61 .73)"/>
+      <use href="#tree" transform="translate(-24) scale(.73 1.01)"/>
+      <use href="#tree" transform="scale(.59 .84)"/>
+      <use href="#tree" transform="translate(21 2) scale(.71 .55)"/>
+      <use href="#tree" transform="translate(50 0) scale(.46 .89)"/>
+    </g>
+    <g id="campus">
+      <path fill="#6891b2" d="M0 204v-34h8v-3h49v-17h4v-5h23v6h4v15h51v4h6v34Z"/>
+      <path d="M7 178h42m-42 7h42m-42 7h42m45-14h43m-43 7h43m-43 7h43M65 157h15m-15 7h15m-15 7h15m-15 7h15m-15 7h15m-15 7h15" stroke="#ccdfeb" stroke-width="3" stroke-dasharray="4 3"/>
+      <path d="M8 168h43m40 0h46m-81-17h35" stroke="#456b94" stroke-width="3"/>
+    </g>
+    <g id="pavilion" stroke-linejoin="round" stroke-linecap="round">
+      <!-- Lake bridge and its balustrade -->
+      <path d="M609 213h108q52-5 86-14l89-4v6h-76q-54 13-98 16H609Z" fill="#4e7797"/>
+      <path d="M625 209h92q51-4 86-14h89m-268 8h92q51-4 87-14h89M694 203v13m48-13v12m24-16v13m23-20v19m22-21v28m42-29v29" stroke="#446887" stroke-width="3"/>
+      <path d="M674 208h40q50-4 90-14h65" stroke="#507aa0" stroke-width="11" stroke-dasharray="2 12"/>
+      <path d="M839 213q7-21 21-10v-4h-44v15q8-12 23-1Z" fill="#4a7393"/>
+      <!-- The curved double roof, timber frame, and open gallery -->
+      <path d="M866 207v-94h7v94m38 0v-85h7v85m51 0v-86h7v86m39 0v-96h7v96" fill="#386480"/>
+      <path d="M878 202v-82h5v82m20 0v-82h4v82m83-2v-78h5v78m9 0v-82h4v82" fill="#759ab2"/>
+      <path d="M869 163q21 0 43 3h65l42-5-4 16-40 5h-58l-44-6Z" fill="#3e6c8f"/>
+      <path d="M884 176l-13 11m31-7 12 10m14-8-11 12m40-12 13 10m19-14-14 11m28-12 13 9" stroke="#3c6581" stroke-width="3.5"/>
+      <path d="M944 64v13m-4 0h8m-4-16v1" stroke="#35597a" stroke-width="4"/>
+      <path d="M944 73q-8 13-22 20c-25 12-47 24-75 11q4 13 27 21l40 8h61l41-9q20-7 24-21c-17 13-57 1-77-12q-14-7-19-18Z" fill="#416b8f"/>
+      <path d="M944 76q-7 19-40 41 15-1 40-3t37 3q-31-19-37-41Z" fill="#6689a6"/>
+      <path d="M844 99q14 31 63 16 38-6 74 0 46 14 61-17m-98-26q-11 28-40 43m40-43q10 26 38 43" stroke="#345975" stroke-width="3.5"/>
+      <path d="M869 127q77 16 149-1l-4 12q-69 19-141-1Z" fill="#5a7d95"/>
+      <path d="M915 125h60v18h-60Z" fill="#325369"/>
+      <path d="M918 128h54v11h-54Z" stroke="#bbd4db" stroke-width="1.4"/>
+      <path d="M839 141q30 18 58-6 51 20 93 1 31 20 56 3-4 21-35 25l-32 8h-71l-36-8q-24-4-33-23Z" fill="#537fa2"/>
+      <path d="M837 138q17 25 62 14 40 9 88 0 39 11 61-16m-211 2-3-7m214 5 4-9" stroke="#335874" stroke-width="4"/>
+      <path d="M913 166h66m-111-8 36 6m80-1 34-6" stroke="#c6dae5" stroke-width="2"/>
+      <path d="M871 173v33m43-27v27m58-27v27m46-34v34" stroke="#315771" stroke-width="6"/>
+      <path d="M852 197h60m63 0h64m-181 6h55m62 0h58" stroke="#345e80" stroke-width="3"/>
+      <path d="M858 201h54m65 0h56" stroke="#355e7b" stroke-width="15" stroke-dasharray="3 9"/>
+      <path d="M851 206h184v6H851Zm13 7h162v5H864Z" fill="#365c80"/>
+      <path d="M854 212h180m-110-7h42" stroke="#92b6cd" stroke-width="2.5"/>
+    </g>
+    <clipPath id="reflection">
+      <path d="M609 222h499v4H609Zm103 7h355v4H712Zm65 8h282v4H777Zm57 9h187v3H834Zm24 9h157v2H858Zm39 7h111v2H897Z"/>
+    </clipPath>
+  </defs>
+  <circle cx="762" cy="100" r="115" fill="url(#sun)" opacity=".55"/>
+  <circle cx="762" cy="100" r="38" fill="#ffe9bf"/>
+  <path d="M0 189q80-11 131-3 126-8 209 7l150-22q39-21 55-13 66-14 121-2l50-21 89 4 77-31 129 15 99-39 90 24v125H0Z" fill="url(#distant)" opacity=".44"/>
+  <path d="M232 215q89-23 168-24c80-6 101-11 147-30q26-10 79-12l66-26c16-3 42 21 54 18l54-14 69 21 151 8 64-54 50-6q35-27 66-24v154H232Z" fill="url(#distant)" opacity=".75"/>
+  <path d="M458 201q60-24 91-24t79-12l80-5q60-29 123-18l95-18 122 16q99-30 152-26v117H458Z" fill="#92b8d1" opacity=".62"/>
+  <g stroke="#f7fbff" opacity=".65" stroke-linecap="round">
+   <path d="M646 116h92m-36 6h61m38-42h51M484 159h69m4 0h54m374-83h82" stroke-width="3"/>
+   <path d="M766 122h21m-182 34h43m-130 3h48m55-51h52m330-26h36" stroke-width="2"/>
+  </g>
+  <use href="#bird" transform="translate(550 101) scale(.8) rotate(-13)"/>
+  <use href="#bird" transform="translate(590 79) scale(1.13) rotate(5)"/>
+  <use href="#bird" transform="translate(633 90) scale(.65) rotate(13)"/>
+  <use href="#bird" transform="translate(1065 40) scale(.78) rotate(-7)"/>
+  <use href="#bird" transform="translate(1098 55) scale(.52) rotate(12)"/>
+  <use href="#campus" transform="translate(561 -3)" opacity=".61"/>
+  <g color="#89aac4">
+   <use href="#grove" transform="translate(517 206) scale(.52 .34)"/>
+   <use href="#grove" transform="translate(589 206) scale(.76 .42)"/>
+   <use href="#grove" transform="translate(702 207) scale(1 .53)"/>
+   <use href="#grove" transform="translate(806 205) scale(.84 .5)"/>
+   <use href="#grove" transform="translate(1096 204) scale(1 .92)"/>
+   <use href="#grove" transform="translate(1165 207) scale(1 1.15)"/>
+  </g>
+  <path d="M100 211q216-5 281 0 137-26 234-11l222-2 206-2 157-15v38H100Z" fill="#759ebc" opacity=".52"/>
+  <path d="M0 209q190 9 478 2t396 2 326-3v90H0Z" fill="url(#lake)"/>
+  <path d="M475 219h153m-95 7h83m-260-3h125m105 15h92m-3-9h22m-197 12h47m47 22h95m-61 10h24m90-27h66m19 0h39m-84 9h90m263-20h90m-25 9h20m-295 20h61m34 8h75m-48 8h95" stroke="white" stroke-width="2.8" stroke-linecap="round" opacity=".56"/>
+  <use href="#pavilion"/>
+  <g clip-path="url(#reflection)" opacity=".34"><use href="#pavilion" transform="translate(6 309) scale(1 -.41)"/></g>
+  <g color="#5b85a3">
+   <use href="#grove" transform="translate(1142 210) scale(1.3 1.14)"/>
+   <use href="#grove" transform="translate(573 214) scale(.84 .56)"/>
+   <use href="#grove" transform="translate(625 214) scale(.67 .33)"/>
+  </g>
+  <g color="#426d8f">
+   <use href="#grove" transform="translate(1175 213) scale(1.3 .85)"/>
+   <use href="#grove" transform="translate(1087 218) scale(.8 .4)"/>
+   <use href="#tree" transform="translate(517 217) scale(.65 .67)"/>
+  </g>
+  <path d="M387 216q94-5 116-4l103-3 35 3 47 5-77 4h-83ZM987 220l104-9 109-9v25h-85Z" fill="#476f92"/>
+  <path d="M1003 228h92m-41 4h54m-560-8h42m-77 3h27m135-6h67m107 25h42m-36 6h20" stroke="#5d8db0" stroke-width="2" stroke-linecap="round" opacity=".52"/>
+</svg>
