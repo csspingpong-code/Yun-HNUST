@@ -26,7 +26,6 @@ if(!favicon||!table.hnust)throw Error('缺少校徽或校名图形');
 delete table.emblem;
 const artwork=name=>'data:image/svg+xml;base64,'+fs.readFileSync('src/'+name+'.svg').toString('base64');
 const css=fs.readFileSync('src/game.css','utf8')
- .replace('/*SCENERY*/',()=>artwork('lakeside'))
  .replace('/*EAST_GATE*/',()=>artwork('east-gate'));
 const license=fs.readFileSync('node_modules/three/LICENSE','utf8');
 const html=fs.readFileSync('src/game.html','utf8')

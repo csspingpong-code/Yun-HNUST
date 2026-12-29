@@ -127,7 +127,7 @@ export class Walkers {
   this.v=v;this.s=s;this.matrix=new T.Matrix4();this.col=new T.Color();this.meshes=[];this.people=[];
   const R=rng(12476);
   for(let i=0;i<10;i++) {
-   const m=new T.InstancedMesh(walkerGeo(i),v.mat,96);
+   const m=new T.InstancedMesh(walkerGeo(i),v.instances,96);
    m.frustumCulled=false;m.layers.enable(1);m.count=0;m.name='walkers-'+i;v.scene.add(m);this.meshes.push(m);
   }
   for(const r of roads) {

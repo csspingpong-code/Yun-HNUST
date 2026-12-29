@@ -3,7 +3,7 @@ import {M,makeGeometry,UP} from './geo.js';
 import {PI,TAU,abs,max,min,clamp,cos,sin,hypot,atan2,rng,tint,sq,lerp,ease,angle} from './math.js';
 import {roads,ground,lakeAt,waterY} from './plan.js';
 import {doorPanel} from './south.js';
-import {rideBars} from './street.js';
+import {rideBars,speedReadout} from './xiaolan.js';
 import {Shuttle,coachAssets} from './shuttle.js';
 import {label,iron,brass} from './craft.js';
 
@@ -65,7 +65,9 @@ export class Motion {
    this.v=v;this.s=s;
    const shape=coachAssets(v);
    this.buses=[360,1160,2223].map((x,i)=>new Shuttle(v,s,shape,x,i));
-   this.bar=model(v,rideBars,false);this.bar.visible=false;this.bar.frustumCulled=false;
+   this.display={};
+   this.bar=model(v,b=>rideBars(b,v.assets.atlas,this.display),false);
+   this.bar.visible=false;this.bar.frustumCulled=false;
    this.panel=s.door.panels.map(()=>model(v,doorPanel));
    this.ballMeshes=s.balls.map(ball=>{
     resetBall(ball);ball.spin=0;ball.cool=0;
@@ -79,8 +81,9 @@ export class Motion {
    const {bar}=this,c=this.v.camera;
    bar.visible=!!p?.biking&&!p.photo&&!p.drone;
    if(!bar.visible)return;
-   bar.position.copy(c.position);bar.rotation.set(clamp(p.pitch*.14,-.12,.07)+.029,p.yaw,clamp(p.roll*2.1,-.27,.27),'YXZ');
-   bar.position.y+=sin(p.stride*.36)*.006+.08;
+   speedReadout(bar.geometry,this.display,p.speed);
+   bar.position.copy(c.position);bar.rotation.set(clamp(p.pitch*.11,-.11,.06),p.yaw,clamp(p.roll*2.1,-.27,.27),'YXZ');
+   bar.position.y+=sin(p.stride*.36)*.004;
  }
  stone(p,o){
    const [x,z]=o.target;

@@ -1,9 +1,9 @@
-import {PI,TAU,sin,cos,clamp,lerp,tint,rng,abs} from './math.js';
-import {solid,anchor,deck,plot} from './space.js';
-import {stair,plaza,label,iron} from './craft.js';
+import {PI} from './math.js';
+import {solid,anchor,deck} from './space.js';
+import {plaza,label,iron} from './craft.js';
 import {M} from './geo.js';
 import {roof} from './waterside.js';
-import {fret,emblem} from './ornament.js';
+import {emblem} from './ornament.js';
 
 // Compact electric mopeds parked along the wall at Gate 7 and outside East Gate.
 // Head is along local +Z. Tyres, footboard, mirrors & kickstand are solid geometry.
@@ -51,38 +51,76 @@ export function scooter(b,s,x,z,yaw,paint=0x9bc7ba,box=true,level=.112){
    }
  }));
 }
-export function eastPavilion(b,s,a){
- const x=1155.46,z=817.51,wood=0x452c22,dark=0x2c2723,brass=0xc38c3c,base=.308;
- b.at(x,0,z,0,()=>{
-   plot(b,s,0,0,12,11,'paving');
-   b.floor(0,.068,1,10.77,11.7,0xb3a893,M.GRANITE);
-   b.box(0,.134,0,7.33,.141,7.33,0xa6a195,M.GRANITE);
-   b.box(0,.259,0,6.85,.126,6.85,0xbbb6ad,M.GRANITE);
-   deck(b,s,0,0,7.34,7.34,.179);deck(b,s,0,0,6.87,6.87,.324);
-   for(let j=0;j<4;j++)b.at(0,0,0,j*PI/2,()=>{
-     // The heavy main posts carry smaller inner posts and a square lantern tower.
-     for(const [u,y,v,r] of [[2.694,.323,2.694,.157],[1.603,.323,1.603,.136],[1.55,4.106,1.55,.114]]){
-       const h=y<1?3.67:3.178;
-       b.post(u,y,v,r,h,wood,M.WOOD,14);
-       if(y<1){
-         b.post(u,y,v,r+.094,.203,0xa7aaa6,M.GRANITE,10,r+.036);
-         s.circle(...b.world(u,v),r+.052,4.461,0,'column');
-       }
-       b.post(u,y+h-.269,v,r+.019,.068,brass,M.METAL,12);
+// The eave board is read from the right. Draw its seal-script strokes directly
+// so its lettering doesn't depend on an installed decorative font.
+function eaveBoard(a){
+ return a.add('east-eave',324,112,c=>{
+  c.strokeStyle='#fff';c.lineWidth=5;c.lineCap='round';c.lineJoin='round';
+  c.stroke(new Path2D('M48 11Q42 17 12 27M39 18L91 23M30 29L69 31V45H30ZM21 87V52H80V87M36 65H65M51 65V88Q51 97 32 99 '+
+   'M121 92L117 17H189V29H132M132 29L132 47M136 43H195M136 56H195M149 43L144 57M168 43Q167 63 146 76M137 88L134 70L186 69L181 79M169 69L144 88Q167 94 197 89L204 82 '+
+   'M221 39L227 23M226 30H254M237 30V11M269 11Q260 73 295 91L305 87M263 33L291 36M239 36L224 48L246 52M250 43L229 63L255 59L252 54M241 65V93M231 75L223 84M252 71L260 83'));
+ });
+}
+function lattice(b,color){
+ // Three bays of open timber fretwork. The innermost pattern is close range only.
+ for(let i=-1;i<=1;i++){
+   const x=i*.948;
+   b.box(x-.474,5.89,1.554,.06,2.056,.076,color,M.WOOD);
+   for(const y of [5.411,6.374]){
+     for(const k of [-1,1]){
+       b.box(x+k*.304,y,1.55,.033,.634,.042,color,M.WOOD);
+       b.box(x,y+k*.30,1.55,.628,.033,.042,color,M.WOOD);
      }
-     b.box(0,3.938,2.694,5.87,.288,.245,dark,M.WOOD);
-     b.box(0,3.791,2.691,5.601,.076,.314,wood,M.WOOD);
-     b.box(0,3.428,2.698,5.424,.071,.11,dark,M.WOOD);
-     b.detail(()=>fret(b,2.695,3.575,2.696,13,wood));
-     b.box(0,7.055,1.55,3.36,.277,.193,dark,M.WOOD);
+     b.detail(()=>{
+       for(const k of [-1,1]){
+         b.box(x+k*.136,y,1.55,.025,.291,.043,color,M.WOOD);
+         b.box(x,y+k*.136,1.55,.291,.025,.043,color,M.WOOD);
+         for(const j of [-1,1]){
+           b.box(x+k*.222,y+j*.346,1.55,.023,.236,.042,color,M.WOOD);
+           b.box(x+k*.345,y+j*.226,1.55,.258,.023,.042,color,M.WOOD);
+         }
+       }
+     });
+   }
+ }
+ for(const y of [4.9,5.89,6.86])b.box(0,y,1.55,3.04,.079,.109,color,M.WOOD);
+}
+export function eastPavilion(b,s,a){
+ const x=1155.46,z=817.51,wood=0x362521,dark=0x252222;
+ b.at(x,0,z,0,()=>{
+   b.box(0,.168,0,7.33,.105,7.33,0xa6a195,M.GRANITE);
+   b.box(0,.278,0,6.85,.119,6.85,0xbcb8ae,M.GRANITE);
+   deck(b,s,0,0,7.34,7.34,.22);deck(b,s,0,0,6.87,6.87,.338);
+   for(let j=0;j<4;j++)b.at(0,0,0,j*PI/2,()=>{
+     for(const [u,r] of [[2.694,.157],[1.603,.136]]){
+       b.post(u,.327,u,r,3.72,wood,M.WOOD,14);
+       b.post(u,.336,u,r+.059,.116,0x84847c,M.GRANITE,12,r+.026);
+       s.circle(...b.world(u,u),r+.043,4.461,0,'column');
+     }
+     b.box(1.55,5.71,1.55,.245,3.18,.245,0x514b44,M.WOOD);
+     b.box(0,3.911,2.694,5.87,.331,.245,dark,M.WOOD);
+     b.box(0,3.742,2.691,5.601,.056,.314,wood,M.WOOD);
+     b.box(0,7.055,1.55,3.45,.304,.217,dark,M.WOOD);
+     b.box(0,4.706,1.55,3.39,.34,.338,0x99948a,M.GRANITE);
      for(const k of [-1,1]){
        b.box(k*2.681,4.091,2.71,.79,.165,.543,wood,M.WOOD);
        b.box(k*2.681,4.2,2.71,.53,.148,.769,wood,M.WOOD);
-       b.beam([k*2.682,3.17,2.695],[k*2.036,3.856,2.695],.1,.095,wood,M.WOOD);
+       b.beam([k*2.682,3.24,2.695],[k*2.036,3.856,2.695],.1,.095,wood,M.WOOD);
+       b.beam([k*2.682,3.819,2.695],[k*1.603,3.819,1.603],.151,.201,wood,M.WOOD);
+       b.box(k*1.551,7.111,1.581,.56,.219,.398,0x4d4540,M.WOOD);
      }
-     for(const y of [4.811,5.03,5.574,5.976,6.67,6.929])b.box(0,y,1.55,3.147,.084,.138,dark,M.WOOD);
-     for(let k=-8;k<=8;k++)b.box(k*.181,5.943,1.547,k%3===0?.065:.031,2.108,.052,dark,M.WOOD);
-     b.detail(()=>{for(let k=0;k<14;k++)b.box(0,5.006+k*.138,1.549,3.03,.035,.055,dark,M.WOOD)});
+     lattice(b,dark);
+     if(j===1||j===3){
+       b.box(0,3.882,2.851,2.147,.502,.098,0x261e1e,M.WOOD);
+       b.sign(0,3.89,2.907,1.39,.46,eaveBoard(a),0xf5cb74);
+       b.box(0,7.021,1.686,1.07,.476,.126,0x712e21,M.WOOD);
+       b.sign(0,7.023,1.756,.735,.377,a.text('紫盈',{h:66}),0xffcc73);
+       for(const k of [-1,1]){
+         b.box(k*2.694,2.367,2.859,.282,2.61,.07,0x32201d,M.WOOD);
+         const motto=k<0?'唯实惟新':'至诚致志';
+         for(let i=0;i<4;i++)b.sign(k*2.694,3.2-i*.55,2.902,.213,.311,a.text(motto[i],{h:48}),0xeabc66);
+       }
+     }
    });
    roof(b,0,4.089,0,5.385,1.246,4,false,0,true);
    roof(b,0,7.169,0,4.097,1.626,4,false,0,true);
@@ -91,22 +129,6 @@ export function eastPavilion(b,s,a){
    s.shadow(x,z,7.76,7.76,.7,0,1.65);s.features.push({type:'pavilion',name:'东门外亭',x,z,w:7,d:7});
    anchor(b,s,'story',0,1.833,1.229,'听檐下的雨声',{title:'门外小亭',text:'从双层飞檐下往西看，草坪上的五个字母后面就是月湖。雨大时，路过的人会在这里等一会儿。',range:2.55,omni:true});
  });
- for(let k=0;k<3;k++){
-   const x=1159.93+.44*k,z=822.3+k*.71;
-   b.post(x,.08,z,.101,.806,0x394241,M.METAL);
-   b.post(x,.568,z,.104,.114,0xf59e31,M.WALL);
-   s.circle(x,z,.117,1.05);
- }
- // Parallel fence rods leave the entrance beside the kiosk open.
- b.at(1152.66,0,812.74,0,()=>{
-  for(let i=0;i<=33;i++){
-    b.box(i*.244,.973,0,.034,1.847,.033,0x252e30,M.METAL);
-    if(i%11===0)b.box(i*.244,1.034,0,.091,2.073,.092,0x333b3b,M.METAL);
-  }
-  for(const y of [.224,1.677,1.91])b.box(4.025,y,0,8.075,.047,.048,iron,M.METAL);
-  s.wall(b.world(0,0),b.world(8.05,0),.089,2.01,-.1,'rail');
- });
- scooter(b,s,1150.84,817.75,1.933,0xa4252f,false,.078);
 }
 export function seventhGate(b,s,a){
  const x=291.31,z=318.06;

@@ -3,7 +3,7 @@ import {mingSteps,northernGardens} from './gardens.js';
 import {biologyLane,northDrive,avenueX,avenueHeight,ground,square as terrace} from './plan.js';
 import {PI,sin,cos,abs,rng,lerp} from './math.js';
 import {solid,plot,deck,anchor} from './space.js';
-import {stair,label,plaza,planter,wallRail} from './craft.js';
+import {stair,label,plaza,planter} from './craft.js';
 import {sedan} from './parking.js';
 import {addTree} from './flora.js';
 import {scooter} from './gates.js';
@@ -592,38 +592,27 @@ function tenPassage(b,s,a){
      for(let k of [-1,1])b.box(x,y+.19+k*.725,.183,2.293,.032,.036,0x545350,M.METAL);
    }
  });
- pondCorner(b,s);
+ trackCorner(b,s);
 }
 
 
-function pondCorner(b,s){
- // The little inlet lies *south-west* of the track. One edge is a metal
- // guardrail, the other is a narrow red timber walk supported on piers.
- const edge=0x8c9b9b;
+function trackCorner(b,s){
+ // Open lawn between the footway, track fence and timber walk.
  plaza(b,s,381.06,478.54,2.4,23.23,0x616367,M.ROAD,.164,false);
  b.box(381.97,-.24,478.54,.47,.781,23.16,0x8c8471,M.STONE);
- for(let i=0;i<=11;i++){
-   const z=467.9+1.919*i;
-   b.post(382.04,.157,z,.046,1.072,edge,M.METAL,8);
- }
- for(let j=0;j<=4;j++)b.rod([382.04,.362+j*.217,467.88],[382.04,.362+j*.217,489.07],j===4?.051:.021,j===4?.051:.021,edge,M.METAL,8);
- s.wall([382.04,467.91],[382.04,489.04],.109,1.272);
  const z=487.46;
  for(let i=0;i<122;i++)b.floor(388.17+i*.212,.239,z,.205,2.38,0x98593f,M.WOOD);
  b.box(401.06,.064,z,25.99,.316,2.39,0x643826,M.WOOD);
- s.deck(401.06,z,25.98,2.41,0,.246,'wood',true);
+ s.deck(401.06,z,25.98,2.41,0,.246,'wood');
+ s.reserve(401.06,z,26.58,2.61,0,'walk');
  plaza(b,s,385.79,490.27,6.32,1.66,0xb4a28b,M.TILE,.14,false);
- // The short return also spans the bank.
  b.box(389.27,.082,489.2,2.415,.288,3.562,0x8d5039,M.WOOD);
- s.deck(389.27,489.2,2.411,3.567,0,.232,'wood',true);
- wallRail(b,s,[388.1,z-1.123],[413.97,z-1.123],.236,'red',1.881);
- wallRail(b,s,[388.1,z-1.12],[388.1,489.756],.236,'red');
- for(let i=0;i<8;i++)b.post(388.45+i*3.5,-1.49,z-.857,.117,1.61,0x979790,M.GRANITE,8);
+ s.deck(389.27,489.2,2.411,3.567,0,.232,'wood');
+ s.reserve(389.27,489.2,3.011,3.767,0,'walk');
  for(const [x,y] of [[384.38,490.09],[395.32,489.72],[404.92,489.97]]){
    addTree(s,x,y,0,.868,x*.212,0xe4ebd2);
    b.floor(x,.174,y,1.212,1.22,0x6f6246,M.EARTH);
  }
- s.interact('water',395.37,486.76,1.18,'投石戏水',{range:2.67,target:[393,482.59],omni:true});
 }
 
 

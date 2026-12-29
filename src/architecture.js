@@ -3,6 +3,7 @@ import {PI,sin,cos,max,round,rng,ceil,tint,lerp} from './math.js';
 import {solid,deck,plot} from './space.js';
 import {iron} from './craft.js';
 import {scooter} from './gates.js';
+import {parkBlue} from './xiaolan.js';
 import {leafUV} from './texture.js';
 
 export const silver=0xbcc2bf,white=0xe2e1d9,ink=0x343e46;
@@ -80,7 +81,7 @@ export function railing(b,s,p,q,h=.94,color=silver){
    if(i<n)s.wall(b.world(lerp(x,u,t),lerp(z,w,t)),b.world(lerp(x,u,t+1/n),lerp(z,w,t+1/n)),.091,b.frame.y+lerp(y,v,t+.5/n)+h,b.frame.y+Math.min(y,v)-.3);
  }
 }
-export function parkRow(b,s,x,y,z,count,angle=0,spacing=1.01){
+export function parkRow(b,s,x,y,z,count,angle=0,spacing=1.01,covered=false){
  const R=rng(round((x+b.frame.x)*613+z+b.frame.z));
  b.at(x,y,z,angle,()=>{
   const paint=[0xeee5d3,0xb1d0d6,0x3d464b,0x424956,0x69827c,0xe9eae3,0xd19e94];
@@ -89,13 +90,32 @@ export function parkRow(b,s,x,y,z,count,angle=0,spacing=1.01){
    const dz=R(-.176,.17),turn=R(-.22,.24);
    const [u,h,v]=b.local(dx,0,dz),yaw=b.frame.yaw+turn;
    if(i%3===1||i%5===2){
-     s.instance(R.pick(['bikeB','bikeC','bikeC']),u,h+.009,v,yaw-PI/2);
-     s.obstacle(u,v,.434,1.7,yaw,h+1.084,h-.078,'bike');
-     s.shadow(u,v,.73,1.88,.51,yaw,.31,true);
-     s.reserve(u,v,.78,1.81,yaw,'bikes');
-   }else scooter(b,s,dx,dz,turn,R.pick(paint),R.chance(.47),0);
+     parkBlue(s,u,h,v,b.frame.yaw-PI/2+turn*.36);
+     s.interact('bike',u,v,h+.94,'骑上小蓝',{range:2.83,bias:.16});
+   }else{
+     scooter(b,s,dx,dz,turn,R.pick(paint),R.chance(.47),0);
+     if(covered&&i%4!==0)b.at(dx,0,dz,turn,()=>scooterHood(b));
+   }
   }
  });
+}
+// A bowed rain hood tied to the mirrors, with a split windscreen and
+// narrow ribs. Keep the parked commuter scooters distinct from rentals.
+function scooterHood(b){
+ const trim=0x2e404c,canvas=0x214584;
+ b.detail(()=>{
+   const ridge=(j,k)=>[j*.214,1.838-.039*j*j-.078*k*k,.421*k-.064];
+   for(let i=-2;i<2;i++)for(let j=-2;j<2;j++){
+     b.quad(ridge(i,j+1),ridge(i+1,j+1),ridge(i+1,j),ridge(i,j),canvas,M.VINYL);
+   }
+   for(const k of [-1,1]){
+     b.rod([.273*k,1,.435],ridge(k*2,2),.019,.019,trim,M.METAL,6);
+     b.rod([.218*k,.72,-.483],ridge(k*2,-2),.017,.017,trim,M.METAL,6);
+     for(let j=-2;j<2;j++)b.rod(ridge(k*2,j),ridge(k*2,j+1),.021,.021,trim,M.METAL,6,false);
+   }
+   b.box(0,.495,-.86,.248,.137,.019,0x18755a,M.METAL);
+   b.box(0,1.383,.634,.704,.052,.028,trim,M.METAL);
+ },1);
 }
 export function cycad(b,s,x,y,z,scale=1){
  const R=rng(round(x*38+z)),c=0x455b24;

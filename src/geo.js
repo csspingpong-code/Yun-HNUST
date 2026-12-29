@@ -3,7 +3,7 @@ import {PI,TAU,sin,cos,hypot,abs,atan2,clamp,lerp,min,max,floor,rgb,tint,rotate,
 
 export const M=Object.freeze({
  // 40–49 are reserved for the pedestrian skeleton in life.js.
- SKYLIGHT:37,POOL:38,LOBBY:50,
+ SKYLIGHT:37,POOL:38,AWNING:39,LOBBY:50,
  FLAT:0,LAWN:1,ROAD:2,TILE:3,BRICK:4,WALL:5,BARK:6,WOOD:7,ROOF:8,STONE:9,GARDEN:10,SNOW:11,EARTH:12,GRANITE:13,TARTAN:14,PLANE:15,
  WINDOW:16,GLASS:17,LAMP:18,PRINT:19,LEAF:20,GRASS:21,BUSH:22,METAL:23,FLAG:24,SCREEN:25,LINE:26,WATERJET:27,FAKE:28,BOARD:29,LED:30,CERAMIC:31,ROSETTE:32,BLOOM:33,VINYL:34,CONCRETE:35,CHROME:36,
 });
@@ -18,21 +18,39 @@ const order=[0,1,2,0,2,3],unit=[0,0,1,0,1,1,0,1];
 const identity={x:0,y:0,z:0,c:1,s:0,yaw:0};
 export class Batch {
  constructor(){
-  this.p=[];this.n=[];this.uvm=[];this.dye=[];this.i=[];
+  this.i=[];this.count=0;this.capacity=0;
  }
- get count(){return this.p.length/3}
+ // Build directly in the final component types instead of accumulating
+ // millions of JS numbers in four growable arrays before converting them.
+ grow(){
+   const size=this.capacity=Math.max(128,this.capacity*2);
+   const expand=(prev,Type,components)=>{
+     const buffer=new Type(size*components);
+     if(prev)buffer.set(prev);
+     return buffer;
+   };
+   this.p=expand(this.p,Float32Array,3);
+   this.n=expand(this.n,Int8Array,3);
+   this.uvm=expand(this.uvm,Float32Array,3);
+   this.dye=expand(this.dye,Uint8Array,4);
+ }
  vertex(f,x,y,z,nx,ny,nz,u,v,m,color,ao=1){
-   this.p.push(f.x+f.c*x+f.s*z,y+f.y,f.z+f.c*z-f.s*x);
-   this.n.push(Math.round((f.c*nx+f.s*nz)*127),Math.round(ny*127),Math.round((f.c*nz-f.s*nx)*127));
-   this.uvm.push(u,v,m);
-   this.dye.push(color>>16&255,color>>8&255,color&255,Math.round(clamp(ao)*255));
+   if(this.count===this.capacity)this.grow();
+   const i=this.count++,k=i*3,j=i*4;
+   this.p[k]=f.x+f.c*x+f.s*z;this.p[k+1]=y+f.y;this.p[k+2]=f.z+f.c*z-f.s*x;
+   this.n[k]=Math.round((f.c*nx+f.s*nz)*127);this.n[k+1]=Math.round(ny*127);this.n[k+2]=Math.round((f.c*nz-f.s*nx)*127);
+   this.uvm[k]=u;this.uvm[k+1]=v;this.uvm[k+2]=m;
+   this.dye[j]=color>>16;this.dye[j+1]=color>>8;this.dye[j+2]=color;this.dye[j+3]=Math.round(clamp(ao)*255);
  }
  geometry(){
    const g=new T.BufferGeometry();
-   g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
-   g.setAttribute('normal',new T.Int8BufferAttribute(this.n,3,true));
-   g.setAttribute('uvm',new T.Float32BufferAttribute(this.uvm,3));
-   g.setAttribute('dye',new T.Uint8BufferAttribute(this.dye,4,true));
+   if(!this.capacity)this.grow();
+   const use=(name,array,stride,normalized=false)=>{
+    const used=this.count*stride;
+    g.setAttribute(name,new T.BufferAttribute(used===array.length?array:array.slice(0,used),stride,normalized));
+   };
+   use('position',this.p,3);use('normal',this.n,3,true);
+   use('uvm',this.uvm,3);use('dye',this.dye,4,true);
    g.setIndex(this.i);g.computeBoundingSphere();return g;
  }
 }
@@ -51,9 +69,9 @@ export class Builder {
  detail(fn,level=1){const prev=this.level;this.level=level;fn(this);this.level=prev}
  batch(x,z){
    if(!this.store)return this.mesh;
-   const f=this.frame, size=this.level===1?70:this.level===2?42:105;
+   const f=this.frame, size=this.level===1?70:this.level===2?42:this.level===3?288:105;
    const k=floor((f.x+x*f.c+z*f.s)/size)+floor((f.z+z*f.c-x*f.s)/size)*4096+this.level*16777216;
-   if(this.lastID!==k||this.mesh.p.length>187000){
+   if(this.lastID!==k||this.mesh.count>62000){
      this.mesh=this.store.batch(k,this.level);this.lastID=k;
    }
    return this.mesh;
@@ -218,12 +236,19 @@ export class MeshStore {
  flush(b,level){
   if(!b.count)return;
   const g=b.geometry(),mesh=new T.Mesh(g,this.mat);
+  // These coordinates are baked in world space. Their identity transforms never move.
+  mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false;
   this.tris+=b.i.length/3;this.vertices+=b.count;
   mesh.userData={level,center:g.boundingSphere.center,r:g.boundingSphere.radius};
   this.nodes.push(mesh);
   this.scene.add(mesh);
  }
- finish(){for(const b of this.pending.values())this.flush(b,b.level);this.pending.clear()}
+ finish(){
+  for(const [id,b] of this.pending){
+    this.flush(b,b.level);
+    this.pending.delete(id);
+  }
+ }
  update(x,z,far,detail,force=false){
   if(!force&&this._far===far&&this._detail===detail&&(x-this._lx)**2+(z-this._lz)**2<1.)return;
   this._far=far;this._detail=detail;this._lx=x;this._lz=z;

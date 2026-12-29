@@ -22,16 +22,74 @@ function wheelShape(b){
  }
  b.at(0,0,0,PI/2,()=>b.ring(0,0,.107,.305,.019,0x1c2021,M.TARTAN,24,6,true));
 }
+// The entry is immediately behind the front wheel. The driver and front
+// axle stay clear of the step, even with the sliding leaf fully retracted.
+export const busEntry=.693;
+const splitSides=[[-1.357,2.964],[2.048,1.578]];
+const navy=0x1c2353;
 function sideDoor(b){
- b.box(0,.866,0,1.03,.784,.076,porcelain,M.METAL);
- b.box(0,1.133,0,1.048,.056,.084,teal,M.METAL);
- b.box(0,.652,0,1.048,.066,.085,blue,M.METAL);
+ b.box(0,.789,0,1.064,.885,.067,porcelain);
  for(const d of [-1,0,1]){
-   b.box(d*.504,1.466,0,.051,2.05,.08,wall,M.METAL);
-   b.box(d*.501,1.788,.044,.036,1.188,.027,trim,M.METAL);
+   b.box(d*.519,1.396,0,.047,2.064,.076,wall,M.METAL);
+   b.box(d*.505,1.753,.041,.043,1.197,.022,trim,M.METAL);
  }
- for(const y of [1.235,2.382])b.box(0,y,0,1.035,.063,.092,trim,M.METAL);
- b.box(0,1.473,-.092,.554,.036,.049,chrome,M.METAL);
+ for(const y of [.376,1.195,2.33])b.box(0,y,0,1.079,.057,.089,trim,M.METAL);
+ b.box(0,1.606,-.081,.987,.029,.045,chrome,M.METAL);
+ b.box(.431,1.051,.071,.042,.203,.061,chrome,M.METAL);
+ b.box(0,2.404,0,1.053,.136,.09,porcelain);
+}
+function roofUnits(b){
+ for(const z of [-1.518,1.207]){
+   roundBox(b,0,2.757,z,1.336,.082,.894,.033,wall,M.METAL);
+   roundBox(b,0,2.863,z,1.276,.221,.807,.071,porcelain);
+   for(const side of [-1,1]){
+     for(let i=-6;i<=6;i++)b.box(.639*side,2.856,z+i*.046,.015,.113-.024*abs(i/6),.015,trim,M.METAL);
+   }
+   b.post(0,2.955,z,.309,.032,trim,M.METAL,24);
+   for(let i=1;i<6;i++)b.ring(0,2.991,z,i*.055,.005,0x7c8184,M.METAL,20,4);
+   for(let i=0;i<3;i++)bar(b,[-.287*cos(i*PI/3),2.99,z-.287*sin(i*PI/3)],[.287*cos(i*PI/3),2.99,z+.287*sin(i*PI/3)],.007,metal,5);
+ }
+ for(let z of [-2.23,.05,2.204])b.box(0,2.756,z,1.932,.016,.061,0xd3d3cc,M.METAL);
+}
+function livery(b,a,side){
+ b.at(side*1.063,0,0,side*PI/2,()=>{
+   // Sweep the two blue bands from the rear panel down to the step.
+   for(let i=0;i<32;i++){
+     const t=i/32,u=(i+1)/32;
+     const edge=(v,k,top)=>{
+       const y=.353+.63*(1-v*v*(3-2*v)),width=1-v*.72;
+       return [-side*lerp(-2.803,.123,v),y+width*(k*.149+(top?.052:-.026)),.003];
+     };
+     for(let k=0;k<2;k++){
+       const p=[edge(t,k,0),edge(u,k,0),edge(u,k,1),edge(t,k,1)];
+       b.quad(...(side<0?p:p.reverse()),k?navy:0x303572,M.FLAT);
+     }
+   }
+   // Blue seal and calligraphic name belong below the driver's window.
+   const x=-side*2.048;
+   b.sign(x-.536,.991,.01,.301,.301,emblem(a),0x9497c2);
+   label(b,a,'湖南科技大学',x+.151,1.038,.013,1.006,.204,{color:0x19203a,face:'STXingkai,KaiTi,serif',pixels:60});
+   label(b,a,'Hunan University of Science and Technology',x+.151,.904,.013,1.009,.057,{color:0x20233c,face:'Georgia,serif',pixels:24});
+   for(const z of [-1.788,1.788]){
+     const u=-side*z;
+     for(let i=0;i<16;i++){
+       const point=(j,r)=>[u+r*cos(j*PI/16),.342+r*sin(j*PI/16),.014];
+       b.quad(point(i,.309),point(i,.388),point(i+1,.388),point(i+1,.309),0x25262b,M.FLAT);
+     }
+     b.box(u-.25,.739,.014,.116,.039,.022,0xf3a233,M.METAL);
+   }
+   if(side>0)return;
+   // Rear double leaf with inset panes, a stainless latch and hinges.
+   for(const x of [-2.791,-2.477,-2.163])b.box(x,1.358,.017,.033,1.98,.037,trim,M.METAL);
+   for(const y of [.379,1.212,2.321])b.box(-2.477,y,.019,.654,.046,.042,trim,M.METAL);
+   for(const k of [-1,1]){
+     const x=-2.477+k*.153;
+     for(const side of [-1,1])b.box(x+side*.122,1.762,.012,.042,1.092,.032,porcelain);
+     for(const h of [1.326,2.209])b.box(x,h,.011,.28,.174,.031,porcelain);
+     b.box(x,1.193,.056,.034,.152,.039,chrome,M.METAL);
+   }
+   for(const y of [.58,1.38,2.27])b.box(-2.477,y,.047,.073,.06,.028,metal,M.METAL);
+ });
 }
 function passengerBench(b,w,n){
  // The aisle-facing seat is at +Z. Leather and piping use separate materials.
@@ -93,15 +151,16 @@ function cabin(b,a){
    b.floor(0,.549,z+.196,1.978,.008,0x523d33,M.WALL);
  }
  for(let k of [-1,1]){
-    for(const [z,d] of k<0?[[-.927,3.825],[2.517,.568]]:[[0,5.668]])b.box(k*.962,.929,z,.069,.764,d,wall,M.METAL);
+    for(const [z,d] of k<0?splitSides:[[0,5.668]])b.box(k*.962,.929,z,.069,.764,d,wall,M.METAL);
+    // The tops of the turning tyres sit above the timber flooring.
+    for(const z of [-1.788,1.788])roundBox(b,k*.893,.627,z,.192,.194,.661,.047,wall,M.METAL);
     b.box(k*.967,2.303,0,.078,.263,5.657,0x242931,M.METAL);
-    for(const z of [-2.644,-1.198,.155,1.562,2.641]){
-      if(z===1.562&&k<0)continue;
+    for(const z of k<0?[-2.72,-2.148,.104,1.275,2.706]:[-2.644,-1.198,.155,1.562,2.641]){
       b.box(k*.946,1.711,z,.074,1.771,.081,porcelain,M.METAL);
       b.box(k*.948,2.357,z,.114,.228,.073,wall,M.METAL);
     }
-    bar(b,[k*.884,1.726,-1.883],[k*.884,1.726,.861],.015);
-    bar(b,[k*.885,2.017,-1.883],[k*.885,2.017,.861],.014);
+    bar(b,[k*.884,1.726,-2.14],[k*.884,1.726,k<0?.058:.861],.015);
+    bar(b,[k*.885,2.017,-2.14],[k*.885,2.017,k<0?.058:.861],.014);
     bar(b,[k*.459,2.34,-2.401],[k*.459,2.34,1.733],.022);
     for(const z of [-2.343,-.621,1.598]){
      b.post(k*.459,2.329,z,.019,.292,chrome,M.METAL,9);
@@ -135,11 +194,14 @@ function cabin(b,a){
    b.beam([.837*side,2.615,-2.861],[.837*side,2.615,2.861],.251,.089,wall,M.METAL);
    b.box(.971*side,2.49,0,.109,.322,5.685,wall,M.METAL);
    b.box(.904*side,2.531,0,.132,.221,5.681,wall,M.METAL);
-   b.at(side*.707,0,-.581,-side*PI/2,()=>passengerBench(b,2.805,3));
+   if(side<0)b.at(-.707,0,-1.044,PI/2,()=>passengerBench(b,2.013,2));
+   else b.at(.707,0,-.581,-PI/2,()=>passengerBench(b,2.805,3));
  }
  b.at(0,0,-2.517,0,()=>passengerBench(b,1.694,2));
  b.post(.583,.54,1.276,.024,2.064,metal,M.METAL,9);
- b.post(-.53,.54,.939,.024,2.064,metal,M.METAL,9);
+ b.post(-.77,.54,.066,.024,2.064,metal,M.METAL,9);
+ b.post(-.887,.32,1.228,.027,1.295,0xf4b124,M.METAL,9);
+ bar(b,[-.887,1.609,1.228],[-.544,1.609,1.228],.027,0xf4b124);
  bar(b,[.584,1.332,1.276],[-.035,1.332,1.276],.022);
  b.box(0,1.025,2.629,1.891,.561,.318,iron,M.METAL);
  b.box(0,1.304,2.605,1.968,.069,.452,0x343739,M.TARTAN);
@@ -154,26 +216,22 @@ function cabin(b,a){
 function coachwork(b,a){
  b.box(0,.347,0,1.826,.278,5.689,0x333739,M.TARTAN);
  roundBox(b,0,2.673,0,2.106,.172,5.867,.082,porcelain,M.METAL);
+ roofUnits(b);
  for(const k of [-1,1]){
-   b.box(k*1.02,2.299,0,.062,.295,5.648,0x25383f,M.METAL);
-   b.box(k*1.03,2.435,0,.064,.064,5.739,teal,M.METAL);
-   b.box(k*1.008,2.492,0,.117,.078,5.713,porcelain,M.METAL);
-   for(const z of [-2.742,-1.262,.37,2.076,2.719]){
+   b.box(k*1.02,2.289,0,.062,.239,5.648,0x171c23,M.METAL);
+   b.box(k*1.008,2.495,0,.117,.198,5.714,porcelain);
+   for(const z of k<0?[-2.742,-2.148,.11,1.274,2.719]:[-2.742,-1.262,.37,2.076,2.719]){
       b.box(k*.994,1.724,z,.099,1.08,.086,trim,M.METAL);
    }
-   for(const [z,d] of k<0?[[-.927,3.825],[2.517,.568]]:[[0,5.668]]){
-     b.box(k*1.005,.783,z,.104,.9,d,porcelain,M.WALL);
-     b.box(k*1.031,.41,z,.065,.16,d,teal,M.METAL);
-     for(const y of [1.133,.644])b.box(k*1.047,y,z,.038,.057,d,y>1?teal:blue,M.METAL);
+   for(const [z,d] of k<0?splitSides:[[0,5.668]]){
+     b.box(k*1.005,.783,z,.104,.9,d,porcelain);
+     b.box(k*1.026,.344,z,.062,.047,d,metal,M.METAL);
      b.box(k*1.023,1.24,z,.062,.053,d,trim,M.METAL);
    }
-   b.at(k*1.065,.89,-.302,k*PI/2,()=>{
-     label(b,a,'湖南科技大学',0,.01,.009,1.708,.316,{color:0x123e59,pixels:64});
-     b.sign(-1.028,.008,.011,.341,.341,emblem(a));
-   });
+   livery(b,a,k);
    b.at(0,0,k*2.794,k>0?0:PI,()=>{
-    roundBox(b,0,.735,0,2.069,.977,.258,.102,porcelain,M.WALL);
-    b.box(0,.427,.121,2.032,.137,.081,teal,M.METAL);
+    roundBox(b,0,.735,0,2.069,.977,.258,.102,porcelain,M.FLAT);
+    b.box(0,.409,.121,2.032,.089,.081,navy,M.METAL);
     b.box(0,.649,.151,.526,.158,.026,0x176348,M.METAL);
     b.box(0,1.22,.018,2.015,.097,.177,trim,M.METAL);
     b.box(0,2.319,0,2.015,.354,.137,trim,M.METAL);
@@ -197,18 +255,20 @@ function coachwork(b,a){
       for(let j=0;j<5;j++)b.box(0,.733+j*.042,.14,.994,.021,.034,iron,M.METAL);
       b.sign(0,1.053,.149,.219,.219,emblem(a),0xffffff,M.PRINT);
     }else{
-      b.box(0,1.181,.129,1.923,.058,.047,teal,M.METAL);
+      b.box(0,1.181,.129,1.923,.058,.047,navy,M.METAL);
       label(b,a,'请注意安全距离',0,.942,.144,1.204,.185,{face:'Microsoft YaHei,sans-serif',color:0x315159,pixels:44});
     }
    });
  }
- b.box(-.988,.279,1.602,.243,.069,1.123,iron,M.METAL);
- for(const k of [-1,1])b.box(-1.044,1.307,1.606+k*.589,.083,1.955,.164,porcelain,M.WALL);
+ b.box(-1.021,.284,busEntry,.212,.068,1.15,iron,M.METAL);
+ b.box(-1.008,.43,busEntry,.141,.073,1.078,ply,M.WOOD);
+ b.box(-1.102,.451,busEntry,.056,.035,1.081,chrome,M.METAL);
+ for(const k of [-1,1])b.box(-1.042,1.404,busEntry+k*.594,.081,2.153,.102,porcelain);
 }
 function glazing(b){
  for(const k of [-1,1]){
    b.at(0,0,2.813*k,k===1?0:PI,()=>b.face(0,1.71,0,1.842,.94,0xffffff));
-   b.at(k*1.014,0,0,k*PI/2,()=>b.face(0,1.709,0,5.562,1.034,0xffffff));
+   for(const [z,d] of k<0?splitSides:[[0,5.562]])b.at(k*1.014,0,z,k*PI/2,()=>b.face(0,1.709,0,d,1.034,0xffffff));
  }
 }
 // Three buses share these buffers. Only the wheel and door transforms change.
@@ -231,7 +291,8 @@ export function coachAssets(v){
  });
  return {
    hull:makeGeometry(b=>coachwork(b,v.assets.atlas)),interior:makeGeometry(b=>cabin(b,v.assets.atlas)),
-   tyres:makeGeometry(wheelShape),door:makeGeometry(sideDoor),window:makeGeometry(glazing),glass
+   tyres:makeGeometry(wheelShape),door:makeGeometry(sideDoor),window:makeGeometry(glazing),glass,
+   doorGlass:makeGeometry(b=>b.face(0,1.758,0,1.041,1.128,0xffffff))
  };
 }
 export const passengerViews=[
@@ -269,6 +330,8 @@ export class Shuttle {
   this.inside=append(assets.interior);
   this.window=append(assets.window,assets.glass);this.window.renderOrder=3;
   this.door=append(assets.door);this.door.rotation.y=-PI/2;
+  const pane=new T.Mesh(assets.doorGlass,assets.glass);
+  pane.renderOrder=3;this.door.add(pane);
   this.wheels=[];
   for(const sign of [-1,1])for(const dir of [-1,1]){
     const m=append(assets.tyres);
@@ -301,7 +364,7 @@ export class Shuttle {
      p.y=.342+clamp((pavement-y+p.z*sx)/cp,-.15,.15);
      wheel.rotation.x=this.spin*(p.x>0?1:-1);
    }
-   this.door.position.set(-1.019-.128*min(1,this.doorOpen*7),0,1.606-this.doorOpen*1.089);
+   this.door.position.set(-1.019-.147*min(1,this.doorOpen*7),0,busEntry-this.doorOpen*1.119);
    Object.assign(this.blocker,oriented(x,z,2*halfWidth,2*halfLength+.12,yaw,{h:y+shuttleHeight+abs(sx)*halfLength,base:y-.29-abs(sx)*halfLength}));
    this.v.shared.shuttleCover.value[this.index].set(x,y,z,shuttleHeight);
    this.v.shared.shuttleDir.value[this.index].set(c,-sn,sx,cp);

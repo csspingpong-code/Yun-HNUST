@@ -195,7 +195,7 @@ function floweringTree(b,s,a,R,x,z,height,yaw){
 }
 export function registerBlossoms(v,s){
  const entries=s.blossoms;
- const mesh=new T.InstancedMesh(makeGeometry(blossomShape),v.mat,entries.length);
+ const mesh=new T.InstancedMesh(makeGeometry(blossomShape),v.instances,entries.length);
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.visible=false;
  mesh.name='近景梅花';mesh.count=0;v.scene.add(mesh);
  let lastX=-200,lastZ=0;

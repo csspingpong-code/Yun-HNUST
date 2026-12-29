@@ -6,7 +6,7 @@ import {stamps} from './places.js';
 import {icon,keyCap,weatherIcon,$,safe} from './icons.js';
 
 const promptKeys=[
- ['M','地图'],['B','骑车'],['J','手记'],['P','拍照'],['Esc','菜单']
+ ['M','地图'],['B','小蓝'],['J','手记'],['P','拍照'],['Esc','菜单']
 ];
 const camKeys=[
  ['滚轮','变焦'],['[ ]','曝光'],['F','对焦'],['Enter','快门'],['P','退出']
@@ -115,7 +115,8 @@ export class Hud {
   $('miniWrap').hidden=!g.settings.mini;$('keys').hidden=!g.settings.showKeys;
   if(g.settings.mini)this.atlas.mini($('miniMap'));
   text('location',g.location);
-  const area=p.z>975?'南校区':p.x>666&&p.z>787?'月湖片区':'北校区';
+  const x=p.drone?p.dx:p.x,z=p.drone?p.dz:p.z;
+  const area=z>975?'南校区':x>666&&z>787?'月湖片区':'北校区';
   text('zone',area+'  ·  '+dirLabel(p.yaw));
   if(abs((this.compass??99)-p.yaw)>.00045){this.compass=p.yaw;compass(-p.yaw/DEG)}
   let activity='';
@@ -125,10 +126,10 @@ export class Hud {
     const stop=p.bus.station||p.bus.next;
     activity='环校巴士　·　'+(p.bus.station?'已到站 ':'下一站 ')+(stop?stop.name:'沿途观光')+'　·　C 换座';
   }else if(p.drone)activity='航拍　'+Math.round(p.dy)+' m　·　空格 上升　Q 下降　G 返回';
-  else if(p.biking)activity='骑行　'+(p.speed*3.6).toFixed(0)+' km/h　·　空格 刹车　V 响铃';
+  else if(p.biking)activity='小蓝　'+(p.speed*3.6).toFixed(0)+' km/h　·　空格 刹车　V 响铃';
   if(this.activity!==activity){
     this.activity=activity;$('activity').innerHTML=activity;$('activity').hidden=!activity;
-    $('keys').firstElementChild.nextElementSibling.querySelector('kbd').nextSibling.nodeValue=p.biking?'下车':'骑车';
+    $('keys').firstElementChild.nextElementSibling.querySelector('kbd').nextSibling.nodeValue=p.biking?'下车':'小蓝';
   }
  }
 }

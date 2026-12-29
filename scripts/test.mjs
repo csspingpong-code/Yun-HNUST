@@ -1,28 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Space} from '../src/space.js';
-import {Builder,MeshStore,M} from '../src/geo.js';
+import {Builder,MeshStore,M,makeGeometry} from '../src/geo.js';
+import {xiaolan,axle,rideBars,speedReadout} from '../src/xiaolan.js';
 import {Shelter,shuttleHalfWidth,shuttleHalfLength} from '../src/shelter.js';
 import {sports} from '../src/sports.js';
 import {plumGarden} from '../src/plum.js';
 import {academic} from '../src/buildings.js';
+import {eastGate} from '../src/east.js';
 import {waterside,mingWest} from '../src/waterside.js';
 import {Motion,resetBall,ballPhysics} from '../src/motion.js';
-import {pool,firstTrack,pitch,rimPoint,terrace,stadiumSections} from '../src/levels.js';
+import {pool,firstTrack,pitch,rimPoint,terrace,stadiumSections,foreignHall,gym,gymBoard} from '../src/levels.js';
 import {rectPoly} from '../src/math.js';
 import {Walkers} from '../src/life.js';
-import {biologyLane,byRoad,ground,lakeAt,lakes,mingLake,mingWalk,northDrive,square,westSteps,waterY} from '../src/plan.js';
-import {places,stamps,titleShots} from '../src/places.js';
+import {biologyLane,byRoad,ground,lakeAt,lakes,mingLake,mingWalk,libraryPond,pondWalk,northDrive,square,westSteps,waterY} from '../src/plan.js';
+import {places,stamps,titleShots,destinations,nearSpot,byID,locate} from '../src/places.js';
 import {Climate,clockText,dayTime} from '../src/sky.js';
-import {Game} from '../src/game.js';
+import {Game,initialQuality} from '../src/game.js';
 import {releases} from '../src/releases.js';
-import {home,updates} from '../src/panels.js';
+import {home,updates,listFor,pointDetails} from '../src/panels.js';
 import {Router} from '../src/nav.js';
-import {busLine,stations} from '../src/street.js';
+import {buildTerrain} from '../src/terrain.js';
+import {busLine,stations,street} from '../src/street.js';
 
 
 const atlas=new Proxy({},{get:()=>()=>[0,0,1,1]});
 const s=new Space(),store=new MeshStore({add(){}},null),b=new Builder(store);
+eastGate(b,s,atlas);
 waterside(b,s,atlas);
 sports(b,s,atlas);
 academic(b,s,atlas);
@@ -35,6 +39,19 @@ test('首景为东门，月湖冠亭仍可切换',()=>{
  assert.match(titleShots[0].name,/^东门/);
  assert.equal(new Set(titleShots.map(o=>o.name)).size,titleShots.length);
  assert.ok(titleShots.some(o=>o.name.includes('冠亭')));
+});
+
+test('从五教飞至北田时更新航拍地点，地面位置和集章不变',()=>{
+ const g={p:{x:960.23,z:1001.29,drone:true,dx:391,dz:484},location:'第五教学楼',profile:{stamps:{}}};
+ Game.prototype.discover.call(g);
+ assert.equal(g.location,'北田西南角');
+ g.p.dx=422.4;g.p.dz=447.3;
+ Game.prototype.discover.call(g);
+ assert.equal(g.location,'第一田径场');
+ assert.deepEqual(g.profile.stamps,{});
+ g.p.drone=false;
+ Game.prototype.discover.call(g);
+ assert.equal(g.location,'第五教学楼');
 });
 
 test('星期随午夜和向前切换到破晓推进，手动调时及暂停不改变星期',()=>{
@@ -53,13 +70,24 @@ test('星期随午夜和向前切换到破晓推进，手动调时及暂停不�
  assert.equal(dayTime({hour:20.7}),'20:42');
 });
 
+test('按设备能力选择初始画质，已有的画质设置优先',()=>{
+ const low={deviceMemory:2,hardwareConcurrency:8};
+ assert.equal(initialQuality(undefined,low),0);
+ assert.equal(initialQuality(undefined,{hardwareConcurrency:2}),0);
+ assert.equal(initialQuality(undefined,{deviceMemory:4}),1);
+ assert.equal(initialQuality(undefined,{hardwareConcurrency:4}),1);
+ assert.equal(initialQuality(),2);
+ for(const q of [0,1,2,3])assert.equal(initialQuality(q,low),q);
+});
+
 test('每个发布版本拥有独立的首次提示，刷新后保留状态，旧存档不变',async()=>{
- const values=new Map([['moonlake.explore.1','saved']]);
+ const values=new Map([['moonlake.explore.1','saved'],['moonlake.updates.1.0','1']]);
  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
  const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
  try{
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
   const first=await import('../src/releases.js?test=first');
+  assert.equal(first.hasSeenRelease('1.0'),true);
   assert.equal(first.hasSeenRelease(),false);
   first.markReleaseSeen();
   const next=await import('../src/releases.js?test=reload');
@@ -68,6 +96,7 @@ test('每个发布版本拥有独立的首次提示，刷新后保留状态，�
   next.markReleaseSeen('next');
   assert.equal(next.hasSeenRelease('next'),true);
   assert.equal(next.hasSeenRelease(),true);
+  assert.equal(values.get('moonlake.updates.1.0'),'1');
   assert.equal(values.get('moonlake.explore.1'),'saved');
  }finally{
   if(original)Object.defineProperty(globalThis,'localStorage',original);
@@ -95,7 +124,20 @@ test('标题页的学习交流声明在新游戏和继续漫游时都保留，�
  }
 });
 
-test('1.0 首次提示和更新记录在署名与邮箱下一行显示可打开的项目地址',()=>{
+test('1.2 只弹本次四条说明，1.1 和 1.0 完整保留在更新记录内',()=>{
+ const first=updates(true),history=updates();
+ assert.equal(releases[0].version,'1.2');
+ assert.match(first,/>1\.2版本更新<\/h2>/);
+ for(const panel of [first,history]){
+   assert.equal(panel.match(/<li>/g)?.length,4);
+   assert.match(panel.replace(/<[^>]+>/g,''),/新增了小蓝模型；优化了五教建模；优化了东门外场景；新增了锦熙楼模型。Made By ChenJH/);
+ }
+ assert.doesNotMatch(first,/欢迎大家|修复了一些问题|<details/);
+ assert.match(history,/1\.1 更新内容[\s\S]*<p>修复了一些问题，优化了性能表现。<\/p>/);
+ assert.match(history,/<details [^>]+>.*1\.0 更新内容[\s\S]*欢迎大家[\s\S]*ChenJH[\s\S]*GitHub仓库/);
+});
+
+test('1.0 在署名与邮箱下一行显示可打开的项目地址',()=>{
  const repo='https://github.com/csspingpong-code/Yun-HNUST';
  const welcome='欢迎大家体验云科大！也欢迎大家多多分享！目前仅有北校区还原较好，后续会发布新版本持续优化的QAQ。也欢迎大家找bug提出意见，此为第一个版本请多多见谅Made By ChenJH（Email：csspingpong@hotmail.com）';
  for(const auto of [false,true]){
@@ -119,21 +161,76 @@ test('首次提示只包含本期内容，更新记录从 1.0 起按版本回看
  const next={version:'next',date:releases[0].date,message:'<仅用于测试> & 说明'};
  const history=[next,...releases];
  const first=updates(true,history),all=updates(false,history);
- assert.match(first,/next 更新内容/);
+ assert.match(first,/next版本更新/);
  assert.doesNotMatch(first,/<details /);
  assert.match(first,/&lt;仅用于测试&gt; &amp; 说明/);
- assert.doesNotMatch(first,/ChenJH|欢迎大家/);
+ assert.doesNotMatch(first,/欢迎大家/);
+ for(const panel of [first,all]){
+   const notes=panel.match(/<article class="releaseNote">[\s\S]*?<\/article>/g);
+   assert.equal(notes.length,panel===first?1:history.length);
+   for(const note of notes){
+     assert.equal((note.match(/href="mailto:csspingpong@hotmail\.com"/g)||[]).length,1);
+     assert.equal((note.match(/href="https:\/\/github\.com\/csspingpong-code\/Yun-HNUST"/g)||[]).length,1);
+     assert.ok(note.indexOf('mailto:')<note.indexOf('GitHub仓库'));
+   }
+ }
  assert.match(all,/更新记录/);
  assert.ok(all.includes(releases[0].version+' 更新内容'));
  assert.equal((all.match(/<details /g)||[]).length,releases.length);
 });
 
-test('看台屋面连续，露天跑道无遮盖',()=>{
+test('五教东侧露出内院，三扇楼梯窗和西侧各排窗四角都有墙体承托',()=>{
+ const {x,z,w,d}=s.features.find(f=>f.name==='第五教学楼');
+ const counts=[0,0,0,0,0];
+ for(const {geometry:g} of store.nodes){
+   const {position:p,normal,uvm}=g.attributes;
+   for(let i=0;i<p.count;i++){
+     if(uvm.getZ(i)!==M.WINDOW||Math.abs(normal.getX(i))<.99)continue;
+     const u=p.getX(i),v=p.getZ(i),h=p.getY(i);
+     if(Math.abs(v-z)>d/2||Math.abs(u-x)>w/2+.1)continue;
+     const west=Math.abs(u-x+w/2+.078)<.002;
+     assert.ok(Math.abs(u-x-w/2)>.15,'东侧山墙不应再悬挂玻璃');
+     const wall=s.resolve(u-Math.sign(normal.getX(i))*.124,v,h,.006,.01,true);
+     assert.ok(wall&&wall.type==='building','窗角悬空 '+[u,h,v]);
+     if(west)counts[v<967.65?0:v<974.5?1:v<981.36?2:3]++;
+     if(Math.abs(u-985.464)<.002)counts[4]++;
+   }
+ }
+ assert.deepEqual(counts,[5*4,4*4,4*4,3*4,3*4]);
+});
+
+test('五教从东北角上内院、折返上三楼再原路下楼，栏杆有效，连廊下能避雪',()=>{
+ const path=[[986.45,955.11,0],[986.45,959.63,1.46],[987.52,959.63,1.46],[987.52,968.61,1.46],
+   [983,968.61,1.46],[983,973.95,3.035],[980.95,973.95,3.035],[980.95,968.61,4.61],
+   [983,968.61,4.61],[983,973.95,6.185],[980.95,973.95,6.185],[980.95,968.61,7.76],[974.6,968.61,7.76]];
+ assert.ok(roofs.at(982.93,971.7)>10);
+ assert.ok(roofs.at(986.42,972.5)<4);
+ const p={x:path[0][0],z:path[0][1],y:0};
+ for(const [x,z,h] of [...path.slice(1),...path.slice().reverse()]){
+   const n=Math.max(1,Math.ceil(Math.hypot(p.x-x,p.z-z)/.115));
+   const dx=(x-p.x)/n,dz=(z-p.z)/n;
+   for(let i=0;i<n;i++){
+     s.move(p,dx,dz);
+     const f=s.floorAt(p.x,p.z,p.y);
+     assert.ok(Math.abs(f.y-p.y)<.34);
+     p.y=f.y;
+   }
+   assert.ok(Math.hypot(p.x-x,p.z-z,p.y-h)<.02,'路线受阻 '+JSON.stringify(p));
+   if(h===7.76&&x===974.6){
+     const edge={...p};s.move(edge,0,2.6);
+     assert.ok(edge.z<969.35);
+     assert.deepEqual(locate(s,p.x,p.z,.33,p.y),[p.x,p.z]);
+   }
+ }
+});
+test('第一田径场看台遮雪，第三田径场为露天看台，两处座椅和楼梯可用',()=>{
  for(const [r,rows,cx,cz,w] of [[21.7,14,447,425,63.241],[19.6,10,1041,1057,48.1]]){
    const ox=cx-r-8.168-3.81;
    for(let x=ox-rows*.817-1.38;x<ox+.7;x+=.224)for(let z=cz-w/2+.47;z<cz+w/2-.2;z+=.339){
-     assert.ok(roofs.at(x,z)>s.floorAt(x,z).y+2.55,'漏雪 '+x+','+z);
+     if(cx===447)assert.ok(roofs.at(x,z)>s.floorAt(x,z).y+2.55,'漏雪 '+x+','+z);
+     else assert.ok(roofs.at(x,z)<5.5,'露天看台上方残留屋面 '+x+','+z);
    }
+   assert.equal(s.objects.filter(o=>o.stadium&&o.type==='sit'&&Math.abs(o.z-cz)<w/2).length,36);
    assert.equal(roofs.at(cx-r-3,cz),0);
    for(let j=-2.5;j<3;j+=.5){
      const base=s.laps.find(l=>l.track.x===cx).track.base||0;
@@ -288,24 +385,24 @@ test('三白馆两段外楼梯能绕行一圈，二至坊台阶和教学楼网�
  assert.ok(s.floorAt(...local(-8,.998)).y<.5,'咖啡店前留出廊下通道');
  assert.ok(roundTrip([[1005,1210.013],[1013,1210.013]])[1]>2.6);
  assert.ok(roundTrip([[960.23,993],[960.23,987.941]])[1]>.75);
- assert.ok(roundTrip([[350.13,483.62],[350.13,476.73]])[1]>.69);
+ assert.ok(roundTrip([[foreignHall.x,foreignHall.z+14.41],[foreignHall.x,foreignHall.z+7.52]])[1]>.69);
  for(const [x,z,lower] of [[1008,1210,7],[960.23,991.23,11],[923.97,1138.1,5]]){
    assert.ok(roofs.at(x,z)>lower,'屋面漏雪 '+x+','+z);
  }
  assert.equal(roofs.at(1003,1210),0);
 });
-test('新增地标传送点安全，原十二枚印章保持独立',()=>{
+test('新增地标可步行到达，原十二枚印章保持独立',()=>{
  const router=new Router(s);
  for(const id of ['foreign','five','civil','civilEast','civilLab','safetyLab','geo','pool','sanbai','erzhi','gymBoard','terrace','goal']){
    const o=places.find(p=>p.id===id);
-   assert.ok(s.safe(o.x,o.z,0,.443),o.name+' 传送点');
+   assert.ok(s.safe(o.x,o.z,0,.443),o.name+' 地标');
    assert.equal(o.stamp,0);
    const origin=o.z<550?[430,536]:[941,1008.86];
    assert.ok(router.path(...origin,o.x,o.z).length,o.name+' 引导');
  }
 });
 
-test('敏行路平接明湖广场，降水位后两岸楼脚和其他湖泊保持原高度',()=>{
+test('敏行路平接明湖广场，除明湖和桃园水榭外其他湖泊保持原高度',()=>{
  for(let x=421;x<=471;x+=.5)for(let z=704.8;z<=706.9;z+=.4){
    assert.equal(ground(x,z),0);
    assert.equal(s.floorAt(x,z).y,.12);
@@ -318,7 +415,135 @@ test('敏行路平接明湖广场，降水位后两岸楼脚和其他湖泊保�
  assert.equal(mingLake.level,waterY-square.h);
  assert.equal(lakeAt(495,665),mingLake);
  assert.equal(lakeAt(489,646),null);
- for(const lake of lakes)if(lake!==mingLake)assert.equal(lake.level,waterY);
+ for(const lake of lakes)if(lake!==mingLake&&lake!==libraryPond)assert.equal(lake.level,waterY);
+});
+
+test('地图只开放标注的二十三个传送点，其他地点保留步行集章和引导',()=>{
+ const expected=['东门草坪','立功楼','冠亭','立德楼','月湖桥','逸夫教学楼','第五教学楼','第三田径场','地空学院',
+   '第二图书馆','明湖广场','知行楼','第二田径场','樱花园','校医院','北门','第一田径场','外语楼','第十教学楼','八珍楼西亭',
+   '二至坊','第一图书馆','南门'];
+ assert.deepEqual(destinations.map(p=>p.name).sort(),expected.sort());
+ assert.equal(stamps.length,12);
+ const g={started:true,p:{x:0,z:0},profile:{stamps:{}}};
+ const list=listFor(g,'全部');
+ assert.equal(list.match(/data-act="pin:/g).length,expected.length);
+ for(const p of places){
+   assert.equal(list.includes('data-act="pin:'+p.id+'"'),p.teleport,p.name);
+   assert.equal(pointDetails(g,p).includes('data-act="travel"'),p.teleport,p.name);
+   assert.ok(s.safe(p.x,p.z,0,.443),p.name);
+   if(!p.teleport){
+     Game.prototype.travel.call(g,p.id);
+     assert.deepEqual(g.p,{x:0,z:0});
+     if(p.stamp){
+       assert.equal(nearSpot(p.x,p.z),p);
+       assert.ok(pointDetails(g,p).includes('data-act="route"'));
+     }
+   }
+ }
+});
+
+test('东门广场经车道、人行棚、亭下和南侧辅路均可通行，保留亭下互动',()=>{
+ const {x,z}=byID('gatehouse');
+ assert.ok(s.safe(x,z,0,.443));
+ roundTrip([[x,z],[1161.65,817.51],[1155.46,817.51],[1141,817.51]],.443);
+ roundTrip([[1179,804.25],[1153,804.23],[1127,803.14]],.443);
+ roundTrip([[1178,808.65],[1153,808.26],[1127,807.4]],.443);
+ roundTrip([[1160.76,800.14],[1147,800.14],[1138,800.14]],.443);
+ roundTrip([[1160.41,798.36],[1145,798.36]]);
+ roundTrip([[1179,838],[1150,838],[1137,838]],.443);
+ assert.ok(s.objects.some(o=>o.type==='story'&&o.label==='听檐下的雨声'&&o.x===1155.46));
+ for(const [x,z] of [[1159.935,821],[1153.5,806.25],[1153,812.57],[1155.584,799.21],[1162.65,798.53]]){
+   assert.ok(s.resolve(x,z,.16,.33,1.67,true),'碰撞缺失 '+x+','+z);
+ }
+});
+
+test('东门重檐亭和人行通道下挡雨雪，广场及车道露天',()=>{
+ for(const [x,z,r] of [[1155.46,817.51,3.37],[1154.29,799.35,1.81]]){
+   for(let i=-r;i<=r;i+=.24)for(let j=-r;j<=r;j+=.24)assert.ok(roofs.at(x+i,z+j)>2.51,'漏雨雪 '+(x+i)+','+(z+j));
+ }
+ for(const [x,z] of [[1165.23,824.6],[1153.24,804.23],[1153.24,808.25],[1166,833]])assert.equal(roofs.at(x,z),0);
+});
+
+test('锦熙楼西门至收银台、楼外折梯和下沉商街均可往返，楼梯上下互不吸附',()=>{
+ const entry=byID('jinxi');
+ assert.equal(entry.name,'锦熙楼');
+ assert.equal(entry.teleport,false);
+ assert.equal(s.features.filter(f=>f.name===entry.name).length,1);
+ assert.ok(new Router(s).path(565,540,entry.x,entry.z).length);
+ assert.ok(roundTrip([[entry.x,entry.z],[553.61,552]])[1]>.18);
+ const upper=roundTrip([[541,556.14],[547.32,556.14],[549.957,556.14],[549.957,551.46]]);
+ assert.ok(upper[1]>2.4&&upper[3]>4.4);
+ const lower=roundTrip([[549.22,552],[549.22,556.14],[549.22,563.83],[561.34,563.83]]);
+ assert.ok(lower[1]<.2&&lower[2]<-3&&lower[3]<-3);
+ assert.ok(s.resolve(547.5,561,-1.89,.34,1.67,true));
+ assert.ok(s.resolve(535.994,541.02,.13,.34,1.67,true));
+ assert.ok(s.resolve(550.69,555.156,.13,.34,1.67,true));
+ assert.ok(s.objects.filter(o=>o.terrace&&o.type==='sit'&&o.seatY<-2).length>=4);
+ assert.ok(s.objects.some(o=>o.type==='bike'&&o.x>557&&o.x<590&&o.y<-2));
+ for(const [x,z] of [[550,552],[559,558.4],[570,558.5],[581,558.33]])assert.ok(roofs.at(x,z)>0,'入口或檐下漏雪 '+x);
+ assert.equal(roofs.at(570,564),0);
+});
+
+test('锦熙楼南侧上下两条路不串层，明湖的草岸不盖住台阶和店面',()=>{
+ const road=roundTrip([[557.1,563.93],[582,563.93],[630,563.93],[635,564.68]],.443);
+ assert.ok(road[0]<-3&&road[2]>0);
+ roundTrip([[560.2,574.18],[636,574.18]],.443);
+ const store=new MeshStore({add(){}},null);
+ buildTerrain(new Builder(store),new Space());
+ store.finish();
+ for(const {geometry:g} of store.nodes){
+   const {position:p,uvm}=g.attributes;
+   for(let i=0;i<p.count;i++)if(uvm.getZ(i)===M.LAWN&&p.getX(i)>547.6&&p.getX(i)<589&&p.getZ(i)>557.1&&p.getZ(i)<565.66)
+     assert.fail('下沉街面有草地穿模 '+p.getX(i)+','+p.getZ(i));
+ }
+});
+
+test('体育馆南面从停车场穿过两段大台阶到入口，路牌可以照常使用',()=>{
+ const steps=roundTrip([[gym.x,435],[gym.x,422.3],[gym.x,416.92],[gym.x,411.08]],.443);
+ assert.ok(steps[2]>2.3&&steps[2]<2.7&&steps[3]>4.8);
+ assert.ok(roofs.at(gym.x,411.08)>8);
+ assert.equal(roofs.at(gym.x,421),0);
+ assert.ok(s.safe(gymBoard.x,gymBoard.z+2.205));
+});
+
+test('两栋楼移到北侧，入口、路牌和原址的碰撞一致',()=>{
+ for(const [name,origin,oldZ] of [['第一体育馆',gym,470],['外语楼',foreignHall,469.21]]){
+   const f=s.features.filter(o=>o.name===name);
+   assert.equal(f.length,1);
+   assert.equal(f[0].x,origin.x);assert.equal(f[0].z,origin.z);
+   assert.ok(origin.z<oldZ-40);
+   assert.ok(s.safe(origin.x,oldZ),name+' 原址');
+   assert.ok(!s.safe(origin.x,origin.z),name+' 新址');
+ }
+ assert.equal(byID('gymBoard').tx,gymBoard.x);
+ assert.equal(byID('gymBoard').tz,gymBoard.z);
+ assert.ok(roundTrip([[gym.x,424],[gym.x,416.7]])[1]>.56);
+ assert.ok(roundTrip([[foreignHall.x,445.56],[foreignHall.x,431.73]])[1]>.69);
+});
+
+test('北图台阶通往下沉湖岸，绕湖后能从北坡登上赏樱亭',()=>{
+ assert.equal(lakeAt(361,661),libraryPond);
+ assert.equal(libraryPond.level,libraryPond.bank+waterY);
+ assert.ok(libraryPond.bank<-2);
+ for(let i=0;i<pondWalk.c.length;i+=.35)for(const offset of [-.97,0,.97]){
+   const {x,z}=pondWalk.c.at(i,offset);
+   assert.ok(Math.abs(ground(x,z)-libraryPond.bank)<.01);
+   assert.ok(s.safe(x,z,0,.445),'环湖步道受阻 '+x+','+z);
+ }
+ const north=roundTrip([[361,632],[361,646.9],[361,654.1]]);
+ const south=roundTrip([[361,686.8],[361,692.8],[361,718],[361,727],[361,736],[361,743]]);
+ assert.ok(north[2]<-2&&south[0]<-2);
+ assert.ok(south[1]>=0&&south[2]<.2&&south[3]>3.2&&south[5]>6.5);
+ assert.equal(ground(361,642),0);assert.equal(ground(361,696),0);
+});
+
+test('八区学府路口坡地没有垂直断层，路边平台和山径相接',()=>{
+ for(const [x,z] of [[714.08,587.64],[714.18,585.09],[700.75,561.18]])assert.equal(ground(x,z),0);
+ for(let z=551;z<603;z+=.5)for(let x=688;x<724;x+=.15){
+   assert.ok(Math.abs(ground(x,z)-ground(x+.15,z))<.16,'边坡断层 '+x+','+z);
+ }
+ assert.equal(byRoad(715,591.15)?.style,'trail');
+ assert.equal(byRoad(719,589.6)?.style,'road');
 });
 
 test('明湖广场和桂花园的两段台阶、西桥、两条坡道都能双向通行',()=>{
@@ -456,11 +681,20 @@ test('十教连廊楼上能往返，桥下不吸附到楼板',()=>{
  assert.ok(rider.y<.2);
 });
 
-test('十教东侧荷花池、八珍楼西亭和北田水域分开',()=>{
+test('北田西南恢复为可通行的草地，十教东侧荷花池与西亭保留',()=>{
  assert.equal(lakeAt(485,518)?.name,'荷花池');
  assert.equal(lakeAt(493,520)?.name,'荷花池');
  for(const [x,z] of [[565,526],[595,532],[552,439]])assert.equal(lakeAt(x,z),null);
- assert.ok(lakeAt(391,484));
+ for(const [x,z] of [[383,477],[391,484],[397,485],[403,487.46]]){
+   assert.equal(lakeAt(x,z),null);
+   const f=s.floorAt(x,z);
+   assert.ok(!f.water&&!f.bridge&&f.y>=0);
+ }
+ assert.ok(!s.objects.some(o=>o.type==='water'&&o.x<414&&o.z<495));
+ const visitor={x:381.1,z:484,y:.164};
+ walk(visitor,391,484,.448);
+ walk(visitor,391,490,.448);
+ walk(visitor,391,484,.448);
  const p={x:485,z:535,y:.07};
  walk(p,485,518.8);
  assert.ok(s.floorAt(p.x,p.z).bridge);
@@ -517,4 +751,57 @@ test('校车通过荷花池弯道时两轴及车身四角均在岸上',()=>{
    samples++;
  }
  assert.ok(samples>200);
+});
+
+test('小蓝远近模型轴距一致，脚架和轮胎不下沉，车速表与骑行速度同步',()=>{
+ const counts=[];
+ for(const detail of [true,false]){
+   const g=makeGeometry(b=>xiaolan(b,atlas,detail)),p=g.attributes.position;
+   counts.push(g.index.count);
+   g.computeBoundingBox();
+   assert.equal(g.boundingBox.min.y,0);
+   for(const sign of [-1,1]){
+     let touch=false;
+     for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i)-axle*sign)<.001&&p.getY(i)<.001)touch=true;
+     assert.ok(touch);
+   }
+ }
+ assert.ok(counts[1]<counts[0]/2);
+ const display={},g=makeGeometry(b=>rideBars(b,atlas,display));
+ for(const speed of [0,9.42,15.61]){
+   speedReadout(g,display,speed);
+   assert.equal(display.speed,Math.round(speed*3.6));
+   const v=g.attributes.dye.version;
+   speedReadout(g,display,speed);
+   assert.equal(g.attributes.dye.version,v);
+   const i=display.offset;
+   assert.equal(g.attributes.uvm.getZ(i),M.LAMP);
+   assert.ok(g.attributes.dye.getY(i)>.5);
+ }
+});
+
+test('学府路与东门小蓝停车位落地，可按 E 互动，第一体育馆路牌搬至新楼前',()=>{
+ const scene=new Space();
+ street(new Builder(),scene,atlas);
+ const bikes=[];
+ assert.deepEqual([...scene.models.keys()].filter(k=>k.startsWith('bike')),['bikeBlue']);
+ for(const [x,z] of [[700.75,561.18],[1087,841]]){
+   const row=scene.models.get('bikeBlue').filter(o=>Math.hypot(o.x-x,o.z-z)<2);
+   assert.equal(row.length,3);
+   assert.ok(scene.objects.some(o=>o.type==='bike'&&o.label==='骑上小蓝'&&Math.hypot(o.x-x,o.z-z)<.2));
+   for(const m of row)assert.equal(scene.resolve(m.x,m.z,m.y,.2,1.6,true)?.type,'bike');
+   bikes.push(...row);
+ }
+ const bench=scene.models.get('bench').find(o=>Math.hypot(o.x-714.9,o.z-588.81)<.5);
+ assert.ok(bench);
+ for(const [obj,offset,dy] of [[bench,.774,.0215],...bikes.map(o=>[o,axle,0])]){
+   for(const side of [-1,1]){
+     const x=obj.x+side*offset*Math.cos(obj.yaw),z=obj.z-side*offset*Math.sin(obj.yaw);
+     const f=scene.floorAt(x,z);
+     assert.ok(f.deck&&Math.abs(f.y-obj.y-dy)<.003);
+   }
+ }
+ const sign=scene.features.find(t=>t.type==='guide'&&t.name==='第一体育馆');
+ assert.equal(sign.x,gymBoard.x);assert.equal(sign.z,gymBoard.z);
+ assert.ok(!scene.floorAt(507.5,490.36).deck);
 });

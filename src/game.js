@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {PI,TAU,DEG,sin,cos,max,min,sq,abs,clamp,lerp,ease,smooth,angle,heading,hypot,atan2,rng,dist} from './math.js';
-import {places,stamps,byID,locate,nearSpot,district,setView} from './places.js';
+import {stamps,byID,locate,nearSpot,district,setView} from './places.js';
 import {insideCampus,lakeAt,ground} from './plan.js';
 import {busLine,stations} from './street.js';
-import {passengerViews} from './shuttle.js';
+import {passengerViews,busEntry} from './shuttle.js';
 import {WEATHERS,CLOCK_LABELS,TIMES,clockText,phaseText,validDay} from './sky.js';
 
 const SAVE_KEY='moonlake.explore.1';
@@ -14,6 +14,10 @@ export function loadSave(){
   if(a&&a.version===1)return a;
  }catch{}
  return {};
+}
+export function initialQuality(setting,{deviceMemory:ram=8,hardwareConcurrency:cores=8}={}){
+ if(Number.isInteger(setting))return clamp(setting,0,3);
+ return ram<=2||cores<=2?0:ram<=4||cores<=4?1:2;
 }
 const number=(n,v,a,b)=>Number.isFinite(n)?clamp(n,a,b):v;
 const playerRadius=biking=>biking?.448:.328;
@@ -107,7 +111,7 @@ export class Game {
  }
  travel(loc,silent=false) {
    if(typeof loc==='string')loc=byID(loc);
-   if(!loc)return;
+   if(!loc?.teleport)return;
    const p=this.p;
    this.lap=null;this.target=null;this.prompt=null;
    if(p.photo)this.togglePhoto();
@@ -134,7 +138,7 @@ export class Game {
   }
   p.biking=!p.biking;
   if(p.biking)this.sound.effect('bike');
-  this.notice(p.biking?'骑上自行车':'下车步行',p.biking?'W 前进 · A / D 转向 · 空格刹车 · V 响铃':'B 随时骑车');
+  this.notice(p.biking?'骑上小蓝':'下车步行',p.biking?'W 前进 · A / D 转向 · 空格刹车 · V 响铃':'B 随时骑上小蓝');
  }
  toggleDrone() {
    const p=this.p;
@@ -215,7 +219,7 @@ export class Game {
    if(o){
     if(o.type==='door')o.label=this.s.door.requested?'关上书吧门':'推开书吧门';
     if(o.type==='lantern')o.label=this.v.shared.lantern.value>0?'熄灭许愿灯':'点亮许愿灯';
-    if(o.type==='bike')o.label=p.biking?'停放自行车':'骑上自行车';
+    if(o.type==='bike')o.label=p.biking?'停放小蓝':'骑上小蓝';
     if(o.type==='station')o.label='在'+o.name+'站上车';
    }
    this.prompt=o;
@@ -300,7 +304,7 @@ export class Game {
  disembarkPoint(bus){
    // Never return an interior pose, a lake surface or a ledge above the road.
    for(const d of [2.24,2.74,3.47,4.17,5.04])for(const side of [1,-1]){
-     for(const dz of [1.23,0,-1.355,2.28,-2.223]){
+     for(const dz of [busEntry,0,-1.355,2.28,-2.223]){
        const x=bus.x+dz*sin(bus.yaw)-side*d*cos(bus.yaw);
        const z=bus.z+dz*cos(bus.yaw)+side*d*sin(bus.yaw);
        if(this.s.safe(x,z,0,.451)&&abs(this.s.floorAt(x,z).y-bus.y)<.941)return [x,z];
@@ -460,7 +464,10 @@ export class Game {
  }
  discover() {
   const p=this.p;
-  if(p.drone)return;
+  if(p.drone){
+    this.location=district(p.dx,p.dz,nearSpot(p.dx,p.dz));
+    return;
+  }
   const spot=nearSpot(p.x,p.z);
   this.location=district(p.x,p.z,spot);
   if(this.target&&hypot(this.target.x-p.x,this.target.z-p.z)<6.8){

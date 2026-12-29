@@ -1,4 +1,32 @@
-import {PI,sin,cos,abs,min,max,hypot,clamp} from './math.js';
+import {PI,sin,cos,abs,min,max,hypot,clamp,smooth} from './math.js';
+
+// Shared origins for the buildings, entrance furniture and map markers.
+export const gym={x:514.45,z:400};
+export const gymBoard={x:gym.x-11.529,z:gym.z+21.087};
+export const foreignHall={x:350.13,z:424.21};
+
+// Jinxi's west entrance is one storey above the row of shops. The
+// embankment starts at the end of the shops, where the service road rises.
+export const jinxi={west:551,east:589.4,north:543.4,front:557,base:-3.18,
+ stairX:547.5,run:6.3,rampEnd:630,roadZ:580.6,bankStart:559.6};
+const {west:hallWest,east,front,stairX,rampEnd}=jinxi;
+export const jinxiCut={
+ edge:[[stairX,front],[east,front],[east,551],[rampEnd,551],[rampEnd,573],
+       [jinxi.bankStart,573],[jinxi.bankStart,568],[hallWest,568],[stairX,565.76]],
+ bounds:[stairX,551,rampEnd,573]
+};
+export function jinxiGrade(x){
+ return jinxi.base*(1-smooth(east,rampEnd,x));
+}
+export function jinxiGround(x,z){
+ if(x>=jinxi.bankStart&&z>568)return jinxiGrade(x)*clamp((573-z)/5);
+ if(x<east){
+   if(z<front||z>min(568,565.76+(x-stairX)*.64))return 0;
+   if(x<hallWest)return jinxi.base*clamp((z-front)/jinxi.run);
+   return jinxi.base;
+ }
+ return jinxiGrade(x)*clamp((z-551)/6)*clamp((573-z)/5);
+}
 
 // Control points in the campus plan. Heights are relative to the adjoining road.
 // The mesh cut, collision surface and rain depth map all use these same bounds.
@@ -46,6 +74,7 @@ export function stadiumGround(x,z){
 }
 const {x,z,halfW:w,halfD:d}=pool;
 export const basins=[
+ jinxiCut,
  {edge:[[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]],bounds:[x-w,z-d,x+w,z+d]},
  {edge:stadiumRim.map(([u,v])=>[u+cx,v+cz]),bounds:[cx+west,cz-half-outer,cx+outer,cz+half+outer]}
 ];

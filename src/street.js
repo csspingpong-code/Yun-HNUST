@@ -1,11 +1,12 @@
 import * as T from 'three';
 import {M,makeGeometry} from './geo.js';
 import {PI,TAU,abs,min,max,sin,cos,atan2,lerp,dist,clamp,measure,roundPath,ellipse,sq,rng,tint,blend,oriented,inRect} from './math.js';
-import {northDrive,lideDrive,roads,outline,lakes,mingWalk,byRoad,lakeAt,ground,insideCampus} from './plan.js';
+import {northDrive,lideDrive,xuefuRoad,eastDrive,roads,outline,lakes,mingWalk,pondWalk,byRoad,lakeAt,ground,insideCampus} from './plan.js';
 import {anchor,solid,deck,plot} from './space.js';
 import {lamp,wallRail,plaza,label,iron,edge,stone,brass,mottoLamp} from './craft.js';
 import {addTree} from './flora.js';
-import {pool} from './levels.js';
+import {pool,gymBoard} from './levels.js';
+import {axle,xiaolan,parkBlue} from './xiaolan.js';
 
 const frame=0x235051,navy=0x174958;
 function benchModel(b) {
@@ -62,90 +63,43 @@ function binModel(b) {
  }
  b.box(0,.582,0,.071,1.17,.595,iron,M.METAL);
 }
-// Bicycle, built in the local XY plane. The front wheel is on +X.
-export function bicycle(b,paint=0xd8a017,detail=true) {
- const steel=0xb3b9af,tire=0x222626;
- const rod=(a,d,r=.025,c=paint)=>b.rod(a,d,r,r,c,M.METAL,6,false);
- for(let j of [-1,1]) {
-  let x=j*.543;
-  b.ring(x,.355,0,.325,.036,tire,M.TARTAN,24,6,true);
-  b.ring(x,.355,0,.294,.013,steel,M.METAL,21,4,true);
-  b.rod([x,.355,-.071],[x,.355,.071],.043,.043,iron,M.METAL,7);
-  if(detail)for(let i=0;i<12;i++){
-   const a=i*TAU/12;rod([x,.355,0],[x+sin(a)*.3,.355+cos(a)*.3,0],.004,steel);
-  }
- }
- for(const k of [-1,1]){
-  rod([-.544,.355,k*.058],[-.079,.327,k*.031],.016);
-  rod([-.544,.355,k*.058],[-.18,.813,k*.031],.017);
-  rod([.543,.355,k*.054],[.386,.832,0],.022);
- }
- rod([-.076,.337,0],[-.185,.808,0],.029);
- rod([-.184,.807,0],[-.214,.957,0],.021,steel);
- rod([-.073,.336,0],[.417,.752,0],.036);
- rod([-.139,.66,0],[.391,.835,0],.027);
- rod([.401,.71,0],[.345,.979,0],.039);
- rod([.345,.976,0],[.383,1.063,0],.021,steel);
- rod([.384,1.058,-.298],[.384,1.058,.298],.016,steel);
- for(let k of [-1,1]){
-  rod([.385,1.058,k*.199],[.312,1.058,k*.318],.028,tire);
-  b.box(-.067,.334+k*.115,k*.122,.113,.022,.089,tire,M.TARTAN);
-  rod([-.067,.334,0],[-.067,.334+k*.115,k*.091],.014,steel);
- }
- b.ball(-.207,.978,0,.152,.052,.083,tire,M.TARTAN,9,5);
- b.ring(-.077,.33,.072,.089,.016,iron,M.METAL,11,4,true);
- b.box(.593,.847,0,.29,.176,.291,0x566261,M.METAL);
- b.box(.593,.942,0,.323,.029,.315,0x242827,M.METAL);
- b.box(.593,.958,0,.254,.014,.257,0x38403f);
- rod([-.076,.32,0],[-.274,.019,.169],.012,iron);
-}
-export function rideBars(b) {
- // Forward-facing rider cockpit, modelled in camera space.
- const metal=0x999f98;
- b.rod([0,-.78,-.723],[0,-.389,-.582],.037,.026,0xa83728,M.METAL,12);
- b.rod([-.241,-.389,-.583],[.241,-.389,-.583],.014,.014,metal,M.METAL,10);
- for(let k of [-1,1]){
-  b.rod([k*.219,-.389,-.582],[k*.31,-.342,-.517],.016,.018,metal,M.METAL,10);
-  b.rod([k*.31,-.342,-.517],[k*.451,-.329,-.479],.026,.024,0x363734,M.TARTAN,12);
-  b.rod([k*.324,-.35,-.516],[k*.439,-.371,-.543],.007,.006,0x242623,M.METAL,9);
-  b.rod([k*.27,-.361,-.531],[k*.107,-.529,-.629],.006,.005,0x222526,M.TARTAN,6);
- }
- b.ball(-.276,-.332,-.534,.039,.036,.041,0xd4b475,M.METAL,14,8);
- b.box(0,-.376,-.569,.089,.066,.064,0x293737,M.METAL);
- for(let j=-3;j<4;j++)b.box(j*.054,-.509,-.922,.006,.144,.006,iron,M.METAL);
- for(let j of [-1,1]){
-  b.rod([j*.176,-.444,-.933],[j*.187,-.444,-.702],.007,.007,iron,M.METAL);
-  b.box(j*.174,-.502,-.712,.007,.132,.007,iron,M.METAL);
- }
- for(let z of [-.936,-.706])b.box(0,-.441,z,.376,.012,.012,iron,M.METAL);
-}
 export function registerStreetMeshes(v,s){
  const library={
   bench:benchModel,lamp:b=>lamppost(b),boulevard:b=>lamppost(b,true),bin:binModel,
-  bikeA:b=>bicycle(b,0xe2a427),bikeB:b=>bicycle(b,0x299caa),bikeC:b=>bicycle(b,0x4c565b)
+  bikeBlue:b=>xiaolan(b,v.assets.atlas)
  };
  const chunks=[];
- const matrix=new T.Matrix4();
+ const matrix=new T.Matrix4(),white=new T.Color(0xffffff);
  for(const [name,locations] of s.models){
   const geo=makeGeometry(library[name]);
   const cells=new Map();
-  const bike=name.includes('bike'),far=name==='lamp'||name==='boulevard'?315:bike?91:153;
+  const bike=name==='bikeBlue',far=name==='lamp'||name==='boulevard'?315:bike?91:153;
+  const distant=bike?makeGeometry(b=>xiaolan(b,null,false)):null,size=bike?19:79;
   for(const o of locations) {
-   const key=Math.floor(o.x/79)+Math.floor(o.z/79)*1024;
+   const key=Math.floor(o.x/size)+Math.floor(o.z/size)*1024;
    if(!cells.has(key))cells.set(key,[]);cells.get(key).push(o);
   }
   for(const items of cells.values()){
-    let mesh=new T.InstancedMesh(geo,v.mat,items.length);
+    let mesh=new T.InstancedMesh(geo,v.instances,items.length);
     for(let i=0;i<items.length;i++){
      const o=items[i];matrix.makeRotationY(o.yaw);
-     matrix.setPosition(o.x,o.y,o.z); mesh.setMatrixAt(i,matrix);
+     matrix.setPosition(o.x,o.y,o.z);mesh.setMatrixAt(i,matrix);
+     // Share the tinted instancing program with trees and people.
+     mesh.setColorAt(i,white);
     }
     mesh.computeBoundingSphere();mesh.layers.enable(1);v.scene.add(mesh);
     const {center:p,radius:r}=mesh.boundingSphere;
-    chunks.push({mesh,p,d:far+r,far});
+    chunks.push({mesh,p,r,far,geo,distant});
   }
  }
- return (x,z)=>{for(const {mesh,p,d} of chunks)mesh.visible=sq(x-p.x)+sq(z-p.z)<sq(d*v.opts.lod)};
+ return (x,z)=>{
+   const lod=v.opts.lod;
+   for(const {mesh,p,r,far,geo,distant} of chunks){
+     const d2=sq(x-p.x)+sq(z-p.z);
+     mesh.visible=d2<sq(far*lod+r);
+     if(distant&&mesh.visible)mesh.geometry=d2<sq(17*lod+r)?geo:distant;
+   }
+ };
 }
 
 
@@ -217,19 +171,56 @@ function stopBoard(b,s,a,name,x,z,yaw){
   s.features.push({type:'station',name,x,z});
  });
 }
-function bikeRack(s,x,z,yaw,n=4) {
- const R=rng(Math.round(x*781+z));let count=0;
+const bayWidth=.89;
+function bikeRack(s,x,z,yaw,n=4,padY=null) {
+ const R=rng(Math.round(x*781+z)),angle=yaw+PI/2+R(-.09,.09);let count=0;
  for(let i=0;i<n;i++){
-   const l=(i-(n-1)*.5)*.833,xx=x+cos(yaw)*l,zz=z-sin(yaw)*l;
+   const l=(i-(n-1)*.5)*bayWidth,xx=x+cos(yaw)*l,zz=z-sin(yaw)*l;
    if(!s.clear(xx,zz,.122)||!insideCampus(xx,zz))continue;
-   const q=yaw+PI/2+R(-.231,.3);
-   s.instance(R.pick(['bikeA','bikeA','bikeB','bikeC']),xx,ground(xx,zz)+.037,zz,q);
-   const y=ground(xx,zz);
-   s.obstacle(xx,zz,1.73,.363,q,y+1.05,y,'bike');
-   s.reserve(xx,zz,2.09,.41,q,'bikes');s.shadow(xx,zz,1.869,.673,.54,q,.28,true);
+   const q=angle+R(-.025,.025);
+   const dx=axle*cos(q),dz=axle*sin(q);
+   if(!s.clear(xx+dx,zz-dz,.133)||!s.clear(xx-dx,zz+dz,.133))continue;
+   const front=padY??ground(xx+dx,zz-dz),rear=padY??ground(xx-dx,zz+dz);
+   if(Math.abs(front-rear)>.04)continue;
+   const y=(front+rear)*.5;
+   // Lawn sits 15 mm below the nominal ground. Both tyre bottoms are y=0.
+   parkBlue(s,xx,padY??(y-.015),zz,q);
    count++;
  }
- if(count)s.interact('bike',x,z,ground(x,z)+1,'骑上自行车',{range:3.785,omni:true});
+ if(count)s.interact('bike',x,z,(padY??ground(x,z))+1,'骑上小蓝',{range:3.785,omni:true});
+}
+
+function xuefuBay(b,s){
+ const p=xuefuRoad.c.at(142,xuefuRoad.half+1.15),yaw=p.yaw+PI/2;
+ const y=.118+xuefuRoad.id*.00042;
+ bikeRack(s,p.x,p.z,yaw,3,y);
+ b.at(p.x,0,p.z,yaw,()=>{
+   // Stop the bay at the existing back kerb. Its top is flush with the
+   // pavement, but no two horizontal faces occupy the same plane.
+   b.box(0,y*.5-.018,-.073,3.048,y+.024,2.244,0x8a8880,M.GRANITE);
+   plaza(b,s,0,-.073,3.052,2.246,0xaaa79f,M.CONCRETE,y,false);
+   for(const i of [-1.5,-.5,.5,1.5])b.floor(i*bayWidth,y+.006,-.024,.052,1.891,0xe5bc61,M.LINE);
+   b.floor(0,y+.006,-.994,3*bayWidth+.052,.052,0xe5bc61,M.LINE);
+ });
+}
+// The spur meets the south edge of the paved walk in front of the red U.
+// Keep the rack off the pedestrian route and the title camera's sightline.
+function eastBlueBay(b,s,a){
+ const x=1087,z=841,y=.078;
+ bikeRack(s,x,z,-PI/2,3,y);
+ b.at(x,0,z,-PI/2,()=>{
+   b.box(0,.019,0,3.76,.102,2.642,0x81868a,M.GRANITE);
+   plaza(b,s,0,0,3.78,2.65,0x989591,M.CONCRETE,y,false);
+   for(const i of [-1.5,-.5,.5,1.5])b.floor(i*bayWidth,y+.007,0,.044,2.04,0xffdd89,M.LINE);
+   b.floor(0,y+.007,1.043,3*bayWidth+.044,.047,0xffdd89,M.LINE);
+   b.at(1.62,y,.939,PI,()=>{
+     b.post(0,0,-.045,.035,1.803,0x7c868b,M.METAL,9);
+     b.box(0,1.534,0,.462,.656,.049,0xf6f6ea,M.METAL);
+     b.sign(0,1.629,.027,.421,.419,a.text('P',{h:64,bg:'#146b9b',font:'Arial'}));
+     label(b,a,'小蓝停放点',0,1.319,.029,.41,.095,{color:0x163d5a,pixels:39});
+     s.circle(...b.world(0,0),.082,y+1.89);
+   });
+ });
 }
 // A freestanding two-sided route board by the north-west crossing. Its
 // boarding position is on the bus spline, opposite the physical marker.
@@ -312,8 +303,7 @@ function campusBoard(b,s,a,st,boarding=false){
 }
 export function street(b,s,a) {
  campusBoard(b,s,a,{name:'樱花园',x:406,z:706,yaw:-PI/2});
- plaza(b,s,507.5,490.36,16.35,4.149,0xb7ada0,M.TILE,.106,false);
- campusBoard(b,s,a,{name:'第一体育馆',x:501.921,z:491.087,yaw:0});
+ campusBoard(b,s,a,{name:'第一体育馆',...gymBoard,yaw:0});
  const R=rng(481);
  for(const st of stations){
    if(st.name==='逸夫楼'){yifuStop(b,s,a,st);continue}
@@ -341,13 +331,25 @@ export function street(b,s,a) {
   const q=busLine.at(t);s.reserve(q.x,q.z,2.69,3.36,q.yaw,'shuttle');
  }
 
+ // Keep a level resting spot at the foot of the Xuefu Road path, clear
+ // of the path itself, even if the surrounding procedural props change.
+ b.at(714.9,0,588.81,.42,()=>{
+   b.box(0,.007,.19,2.54,.082,1.65,0x8d8981,M.GRANITE);
+   plaza(b,s,0,.19,2.53,1.64,0xb7af9e,M.TILE,.054,false);
+   bench(s,b.frame.x,b.frame.z,b.frame.yaw,.033);
+ });
+ addTree(s,714.18,585.09,4,.89,.43);
+ xuefuBay(b,s);
+ eastBlueBay(b,s,a);
  for(const p of s.benches)bench(s,p.x,p.z,p.yaw,p.y);
  for(const r of roads){
+  if(r===pondWalk)continue;
   const trail=r.style==='trail';
   const spacing=trail?35:r.width>7?23.64:29.85;
   for(let i=R(7,17),j=0;i<r.c.length-5;i+=spacing,j++) {
     const side=j%2?1:-1;
     const p=r.c.at(i,r===mingWalk?2.37:side*(r.width/2+(trail?1.02:.64)));
+    if(r===eastDrive&&p.x>1020)continue; // Paired solar lamps at East Gate.
     if(byRoad(p.x,p.z,1.9,r)||lakeAt(p.x,p.z)||s.resolve(p.x,p.z,ground(p.x,p.z)+.06,.5,2,true))continue;
     if(!insideCampus(p.x,p.z)||s.plots.get(p.x,p.z).some(o=>inRect(o,p.x,p.z,.56)&&o.kind!=='lawn'))continue;
     if(trail){
@@ -367,7 +369,11 @@ export function street(b,s,a) {
       const y=ground(v.x,v.z);
       s.instance('bin',v.x,y,v.z,ang);s.obstacle(v.x,v.z,1.287,.614,ang,y+1.138,y,'bin');
       s.shadow(v.x,v.z,1.6,.932,.44,ang,.45,true);
-     } else if(j%3===1||trail&&R.chance(.68))bench(s,v.x,v.z,ang,ground(v.x,v.z)+.013);
+     } else if(j%3===1||trail&&R.chance(.68)){
+       const y=ground(v.x,v.z),dx=.774*cos(ang),dz=.774*sin(ang);
+       if(Math.abs(ground(v.x+dx,v.z-dz)-y)<.046&&Math.abs(ground(v.x-dx,v.z+dz)-y)<.046)
+         bench(s,v.x,v.z,ang,y-.019);
+     }
     }
   }
   if(!trail&&r.c.length>77){
@@ -378,6 +384,6 @@ export function street(b,s,a) {
     }
   }
  }
- for(const [x,z,angle,n] of [[1087,841,-PI/2,3],[1082,830,PI/2,2],[993,915,-.8,3],[321,620,.2,4],[353,632,0,5],[916,1452,0,4],[905,966,.14,3],[932,965,-1,3],[418,475,0,3],[546,755,PI/2,4]])bikeRack(s,x,z,angle,n);
+ for(const [x,z,angle,n] of [[1082,830,PI/2,2],[993,915,-.8,3],[321,620,.2,4],[353,632,0,5],[916,1452,0,4],[905,966,.14,3],[932,965,-1,3],[418,475,0,3],[546,755,PI/2,4]])bikeRack(s,x,z,angle,n);
 }
 

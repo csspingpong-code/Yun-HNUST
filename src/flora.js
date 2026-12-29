@@ -158,6 +158,7 @@ function plants(s) {
  for(const tr of s.trees)grid.put(tr,tr.x-10,tr.z-10,tr.x+10,tr.z+10);
  function place(x,z,kind,scale=1,avoid=1.3,spacing=4.9,scenery=false){
    if(!scenery&&!insideCampus(x,z))return;
+   if(x>328&&x<399&&z>646&&z<693&&ground(x,z)<-.1)return;
    // The small island is planted by hand, clear of both roof overhangs.
    if(x>425&&x<576&&z>574&&z<703){
      if(inside(x,z,mingLake.isles[0]))return;
@@ -265,18 +266,55 @@ function plants(s) {
 class Groups {
  constructor(view){
    this.view=view;this.groups=new Map();this.matrix=new T.Matrix4();this.c=new T.Color();
+   this.origin=new T.Vector3();this.turn=new T.Quaternion();this.sphere=new T.Sphere();
+   this.changed=true;
  }
  populate(key,geo,objects,capacity,casts=true){
    let m=this.groups.get(key);
    if(!m||m.instanceMatrix.count<objects.length){
     if(m){m.removeFromParent();m.dispose()}
     const n=max(capacity,ceil(objects.length*1.51));
-    m=new T.InstancedMesh(geo,this.view.mat,n);
+    m=new T.InstancedMesh(geo,this.view.instances,n);
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;
+    // Main view takes only the visible prefix. Keep the rest in the same
+    // buffer so off-screen trees still cast shadows and appear in the lake.
+    m.onBeforeRender=(r,scene,camera)=>{
+      m.count=camera===this.view.camera?m.userData.inView:m.userData.plants.length;
+    };
     m.name=key;
     if(casts)m.layers.enable(1);
     this.view.scene.add(m);this.groups.set(key,m);
    }
+   m.userData.plants=objects;m.visible=objects.length>0;
+   this.changed=true;
+ }
+ cull(){
+   const {camera,frustum}=this.view;
+   if(!this.changed&&camera.position.distanceToSquared(this.origin)<1.44&&
+      Math.abs(camera.quaternion.dot(this.turn))>.99984&&Math.abs(camera.fov-this.fov)<.8)return;
+   this.origin.copy(camera.position);this.turn.copy(camera.quaternion);this.fov=camera.fov;
+   this.changed=false;
+   for(const m of this.groups.values()){
+    if(!m.visible)continue;
+    const objects=m.userData.plants;
+    const {center,radius}=m.geometry.boundingSphere;
+    const sphere=this.sphere;
+    // Cover the turn and short walk allowed between tests as well as the
+    // full wind displacement. Enclose the crown for every instance yaw.
+    const extent=radius+hypot(center.x,center.z);
+    let start=0,end=objects.length;
+    while(start<end){
+      const o=objects[start],h=o.sy||o.s;
+      sphere.center.set(o.x,o.y+h*center.y,o.z);
+      sphere.radius=extent*max(o.s,h)+1.91+.059*sphere.center.distanceTo(this.origin);
+      if(frustum.intersectsSphere(sphere)){start++;continue}
+      objects[start]=objects[--end];objects[end]=o;
+    }
+    m.userData.inView=start;
+    this.upload(m,objects);
+   }
+ }
+ upload(m,objects){
    m.count=objects.length;
    const matrix=this.matrix,co=this.c;
    let i=0;
@@ -288,9 +326,7 @@ class Groups {
     m.setColorAt(i,co);i++;
    }
    m.instanceMatrix.needsUpdate=true;
-   if(m.instanceColor)m.instanceColor.needsUpdate=true;
-   m.visible=!!objects.length;
-   return m;
+   m.instanceColor.needsUpdate=true;
  }
 }
 function tuftGeo(flowers){
@@ -320,7 +356,7 @@ export class Flora {
    plants(s);
    this.view=v;this.space=s;this.groups=new Groups(v);
    this.geometries=new Map();this.lastX=-1000;this.lastZ=-1000;this.gx=-1e5;this.gz=-1e5;
-   this.grass=[tuftGeo(false),tuftGeo(true)];this.origin=new T.Vector3();
+   this.grass=[tuftGeo(false),tuftGeo(true)];
    for(let k=0;k<8;k++)for(let l=0;l<3;l++){
     for(let n=0;n<(k<6&&l===0?2:1);n++)this.geometries.set(k*10+l*2+n,crown(k,l,n));
    }
@@ -349,6 +385,7 @@ export class Flora {
    this.gx=gx;this.gz=gz;
    this.updateGrass();
   }
+  this.groups.cull();
  }
  updateGrass(){
    const opts=this.view.opts,s=this.space;

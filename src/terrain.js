@@ -1,53 +1,84 @@
 import * as T from 'three';
 import {lerp,min,max,floor,ceil,dist,offsetLine,noise,blend,segmentD2} from './math.js';
-import {avenueHeight,northDrive,lideDrive,orchardHeight,lakes,mingLake,mingWalk,roads,roadIndex,ground,groundFull,lakeAt,byRoad} from './plan.js';
+import {avenueHeight,northDrive,lideDrive,eastDrive,orchardHeight,lakes,mingLake,mingWalk,libraryPond,pondWalk,roads,roadIndex,ground,groundFull,lakeAt,byRoad} from './plan.js';
 import {M,UP} from './geo.js';
-import {basins} from './levels.js';
+import {basins,jinxiCut} from './levels.js';
 
 const grass=0x83a24a;
+// Terrain strips share corners, including their normals and world-space UVs.
+// Reuse an index only in its own batch: adjacent tiles may be culled or
+// flushed independently. The references expire with the two adjoining rows.
+function sample(x,y,z,n){
+ return {p:[x,y,z],n,chunk:null,index:-1};
+}
+function putCorner(chunk,frame,point,color,material){
+ if(point.chunk!==chunk){
+   const p=point.p,n=point.n;
+   point.chunk=chunk;point.index=chunk.count;
+   chunk.vertex(frame,p[0],p[1],p[2],n[0],n[1],n[2],p[0],-p[2],material,color);
+ }
+ return point.index;
+}
+function gridQuad(b,a,d,e,f,color=grass,material=M.LAWN){
+ const chunk=b.batch((a.p[0]+e.p[0])*.5,(a.p[2]+e.p[2])*.5);
+ const i=putCorner(chunk,b.frame,a,color,material),j=putCorner(chunk,b.frame,d,color,material);
+ const k=putCorner(chunk,b.frame,e,color,material),l=putCorner(chunk,b.frame,f,color,material);
+ chunk.i.push(i,j,k,i,k,l);
+}
 function landBase(b){
  const corners=[[-510,-240],[1760,-240],[1760,2100],[-510,2100]].map(v=>new T.Vector2(...v));
  // Cut the full basin out of the base plane so it cannot cap a negative slope.
- const rim=offsetLine(mingLake.edge,-31,true);
- const holes=lakes.map(l=>(l===mingLake?rim:l.edge).map(v=>new T.Vector2(...v)));
+ // The full 31 m construction skirt of Minghu used to reach into the
+ // basement at Jinxi. Shorten only the flat ends of those radial strips.
+ const clearance=jinxiCut.bounds[3]+1;
+ const rim=offsetLine(mingLake.edge,-31,true).map(([x,z],i)=>{
+   if(z>=clearance)return [x,z];
+   const [u,v]=mingLake.edge[i];
+   return [lerp(u,x,(v-clearance)/(v-z)),clearance];
+ });
+ const pondRim=offsetLine(libraryPond.edge,-10,true);
+ const holes=lakes.map(l=>(l===mingLake?rim:l===libraryPond?pondRim:l.edge).map(v=>new T.Vector2(...v)));
  for(const {edge} of basins)holes.push(edge.map(v=>new T.Vector2(...v)));
  const faces=T.ShapeUtils.triangulateShape(corners,holes),p=[...corners,...holes.flat()];
  const pts=p.map(v=>[v.x,-.015,v.y]);
- for(const [a,c,d] of faces){
-  b.tri(pts[a],pts[d],pts[c],grass,M.LAWN,[p[a].x,-p[a].y,p[d].x,-p[d].y,p[c].x,-p[c].y],UP);
- }
+ // A triangle spanning the campus must not expand a block of nearby
+ // buildings to kilometre-scale bounds. The level plane casts no shadow.
+ b.detail(()=>{
+   for(const [a,c,d] of faces){
+    b.tri(pts[a],pts[d],pts[c],grass,M.LAWN,[p[a].x,-p[a].y,p[d].x,-p[d].y,p[c].x,-p[c].y],UP);
+   }
+ },3);
  for(const lake of lakes){
    for(const isle of lake.isles)b.poly(isle,lake.bank+.006,grass,M.LAWN);
  }
- basinMesh(b,mingLake.edge,rim);
+ basinMesh(b,mingLake.edge,rim,31);
+ basinMesh(b,libraryPond.edge,pondRim,10);
 }
 // Follow the shore with shared radial sections. The apron under the steps
 // needs extra samples past the usual rim. Flat ground needs just one span.
-function basinMesh(b,edge,rim){
+function basinMesh(b,edge,rim,reach){
  const height=(x,z)=>min(0,ground(x,z))-.015;
  const vertex=(a,d,t)=>{
    const x=lerp(a[0],d[0],t),z=lerp(a[1],d[1],t),h=height(x,z);
    const n=new T.Vector3(height(x-.38,z)-height(x+.38,z),.76,height(x,z-.38)-height(x,z+.38)).normalize();
-   return {p:[x,h,z],n:n.toArray()};
+   return sample(x,h,z,n.toArray());
  };
- const rings=[0,5.55];
- for(let i=0;i<=16;i++)rings.push(6+i*.5);
+ const deep=edge===mingLake.edge;
+ const rings=deep?[0,5.55]:[0,2.95];
+ for(let r=deep?6:3.2;r<=(deep?14:9);r+=deep?.5:.4)rings.push(r);
  for(let i=0;i<edge.length;i++){
    const j=(i+1)%edge.length,a=edge[i],d=edge[j],c=rim[i],f=rim[j];
-   const count=ceil(dist(c,f)/.83);
+   const count=ceil(dist(c,f)/(deep?.83:.48));
    const rows=[...rings];
-   if(min(c[0],f[0])<491&&max(c[1],f[1])>593){
-     for(let r=14.5;r<31;r+=.5)rows.push(r);
+   if(deep&&min(c[0],f[0])<491&&max(c[1],f[1])>593){
+     for(let r=14.5;r<reach;r+=.5)rows.push(r);
    }
-   rows.push(31);
+   rows.push(reach);
    let prev;
    for(let k=0;k<=count;k++){
      const t=k/count,start=[lerp(a[0],d[0],t),lerp(a[1],d[1],t)],end=[lerp(c[0],f[0],t),lerp(c[1],f[1],t)];
-     const row=rows.map(r=>vertex(start,end,r/31));
-     if(prev)for(let m=1;m<row.length;m++){
-       const corners=[prev[m-1],row[m-1],row[m],prev[m]];
-       b.quad(...corners.map(o=>o.p),grass,M.LAWN,corners.flatMap(({p})=>[p[0],-p[2]]),corners.map(o=>o.n));
-     }
+     const row=rows.map(r=>vertex(start,end,r/reach));
+     if(prev)for(let m=1;m<row.length;m++)gridQuad(b,prev[m-1],row[m-1],row[m],prev[m]);
      prev=row;
    }
  }
@@ -55,16 +86,41 @@ function basinMesh(b,edge,rim){
 function terrain(b) {
  landBase(b);
  // Only non-planar terrain needs a grid. Analytic sampled land is also used by the controller.
- const areas=[[700,884,849,1005,.64],[518,327,740,638],[684,640,810,780],[824,841,931,905],[324,706,398,780,.64],[403,545,453,637,.54],[547,655,599,710,.62],[677,1084,799,1265],[959,1250,1024,1324],[802,1481,835,1575],[258,500,322,566]];
+ const areas=[[700,884,849,1005,.64],[536,327,618,411],[573,537,732,634,.96],
+  [698,663,807,778,.96],[824,841,931,905],[324,706,398,780,.64],[403,545,453,637,.54],[547,655,599,710,.62],[677,1084,799,1265],[959,1250,1024,1324],[802,1481,835,1575],[258,500,322,566]];
+ // Reuse adjacent heights for the terrain normals. In particular, a single
+ // Xuefu Road sample used to search the nearby road segments five times.
  for(const [x0,z0,x1,z1,step=1.45] of areas) {
-  for(let x=x0;x<x1;x+=step)for(let z=z0;z<z1;z+=step){
-    const p=[[x,z],[x,z+step],[x+step,z+step],[x+step,z]];
-    const h=p.map(([u,v])=>ground(u,v));
-    if(max(...h)<.007)continue;
-    if(p.some(([u,v])=>lakeAt(u,v)))continue;
-    const verts=p.map(([u,v],i)=>[u,h[i]-.007,v]);
-    const normals=p.map(([u,v])=>new T.Vector3(ground(u-.8,v)-ground(u+.8,v),1.6,ground(u,v-.8)-ground(u,v+.8)).normalize().toArray());
-    b.quad(...verts,grass,M.LAWN,p.flatMap(([u,v])=>[u,-v]),normals);
+  const end=Math.ceil((z1-z0)/step);
+  const column=x=>{
+    const list=[];
+    for(let i=0;i<=end;i++){
+      const z=z0+i*step;
+      list.push(sample(x,ground(x,z)-.007,z,null));
+    }
+    return list;
+  };
+  const setNormal=(prev,col,next,i)=>{
+    if(col[i].n)return;
+    const dx=prev[i].p[1]-next[i].p[1],dy=step*2;
+    const lo=max(0,i-1),hi=min(end,i+1);
+    const dz=(col[lo].p[1]-col[hi].p[1])*2/(hi-lo);
+    const scale=1/Math.sqrt(dx*dx+dy*dy+dz*dz);
+    col[i].n=[dx*scale,dy*scale,dz*scale];
+  };
+  let prev=column(x0-step),left=column(x0),right=column(x0+step);
+  for(let x=x0;x<x1;x+=step){
+   const next=column(x+2*step);
+   for(let i=1;i<left.length;i++){
+    const a=left[i-1],d=left[i],e=right[i],f=right[i-1];
+    if(max(a.p[1],d.p[1],e.p[1],f.p[1])<0)continue;
+    const z=a.p[2],t=d.p[2],u=x+step;
+    if(lakeAt(x,z)||lakeAt(x,t)||lakeAt(u,t)||lakeAt(u,z))continue;
+    setNormal(prev,left,right,i-1);setNormal(prev,left,right,i);
+    setNormal(left,right,next,i);setNormal(left,right,next,i-1);
+    gridQuad(b,a,d,e,f);
+   }
+   prev=left;left=right;right=next;
   }
  }
  // Surrounding wooded ridges beyond the playable area.
@@ -82,7 +138,7 @@ function banks(b,s) {
   const y=lake.bank;
   for(const edge of [lake.edge,...lake.isles]){
    let offset=0;
-   const urban=['月湖','明湖','鉴湖'].includes(lake.name);
+   const urban=lake===libraryPond||['月湖','明湖','鉴湖'].includes(lake.name);
    for(let i=0;i<edge.length;i++){
      const a=edge[i],d=edge[(i+1)%edge.length],q=dist(a,d),h=urban?.088:.026;
      b.quad([a[0],y-1.74,a[1]],[d[0],y-1.74,d[1]],[d[0],y+h,d[1]],[a[0],y+h,a[1]],urban?0x887f72:0x71684f,M.STONE,[offset,0,offset+q,0,offset+q,1.83,offset,1.83],null,[.46,.46,1,1]);
@@ -135,19 +191,17 @@ function pave(b,rows,width,parts,height,color,material){
    const next=[];
    for(let i=0;i<=parts;i++){
      const [x,z]=sideways(row,width*(i/parts-.5));
-     next.push([x,height(x,z),z]);
-     if(prev&&i){
-       const points=[prev[i-1],prev[i],next[i],next[i-1]];
-       b.quad(...points,color,material,points.flatMap(p=>[p[0],-p[2]]),UP);
-     }
+     next.push(sample(x,height(x,z),z,UP));
+     if(prev&&i)gridQuad(b,prev[i-1],prev[i],next[i],next[i-1],color,material);
    }
    prev=next;
  }
 }
 function pathsMesh(b,r){
  const {width:w,p,closed,id}=r,green=r.finish==='green';
- const relief=p.some(([x,z])=>x>302&&x<525&&z>535&&z<794||x>699&&x<854&&z>878&&z<1006);
- const surface=r===mingWalk?.078:green?.033:relief?.05:.025+(id%23)*.0006;
+ const hillside=p.some(([x,z])=>x>525&&x<816&&z>325&&z<781);
+ const relief=r!==pondWalk&&(hillside||p.some(([x,z])=>x>302&&x<525&&z>535&&z<794||x>699&&x<854&&z>878&&z<1006));
+ const surface=(r===mingWalk||r===pondWalk)?.078:green?.033:relief?.05:.025+(id%23)*.0006;
  const y=(x,z)=>ground(x,z)+surface;
  if(!relief){
    b.strip(p,w+.29,(x,z)=>y(x,z)-.008,0x9c8b72,M.GRANITE,closed);
@@ -155,7 +209,7 @@ function pathsMesh(b,r){
    return;
  }
  // The long loop around the lakes only climbs in the west.
- const rows=sections(r,(a,d)=>min(a.x,d.x)>856?2.4:.52);
+ const rows=sections(r,(a,d)=>min(a.x,d.x)>856?2.4:hillside?.81:.52);
  pave(b,rows,w,ceil(w/.65),y,green?0x427561:0xc7b798,green?M.TARTAN:M.GARDEN);
  for(const side of [-1,1]){
    let edge=[];
@@ -220,12 +274,17 @@ function roadsMesh(b,s){
    // Interrupt the paint across intersections, including the Biology Hall turn.
    const edge=rows.map(q=>sideways(q,(half-.36)*side));
    let run=[];
-   const flush=()=>{if(run.length>1)b.strip(run,.10,(x,t)=>z+.012+lift(x,t),0xe5e0c9,M.LINE);run=[]};
+   const flush=()=>{
+    const gold=r===eastDrive&&run[0]?.[0]>1020;
+    if(run.length>1)b.strip(run,gold?.155:.10,(x,t)=>z+.012+lift(x,t),gold?0xead077:0xe5e0c9,M.LINE);
+    run=[];
+   };
    for(let i=0;i<edge.length-1;i++){
      if(entrance(i)){flush();continue}
      const a=edge[i],d=edge[i+1],n=ceil(dist(a,d)*2);
      for(let j=0;j<n;j++){
        const x=lerp(a[0],d[0],j/n),u=lerp(a[1],d[1],j/n);
+       if(r===eastDrive&&x<1020&&run[0]?.[0]>1020){run.push([x,u]);flush()}
        if(byRoad(x,u,-1.1,r,true))flush();
        else run.push([x,u]);
      }
@@ -261,8 +320,10 @@ function roadsMesh(b,s){
   if(w>=7.4) {
     for(let i=7;i<c.length-2;i+=6.7) {
      const a=c.at(i);
+     if(r===northDrive&&a.z>538.5&&a.z<544.1)continue;
      if(lift(a.x,a.z)>0||byRoad(a.x,a.z,4.3,r,true))continue;
-     b.at(a.x,z+.009,a.z,a.yaw,()=>b.floor(0,0,0,.115,3.4,0xe9c563,M.LINE));
+     if(r===eastDrive&&a.x>1020&&(i<27||Math.abs(i-43)<5||Math.abs(i-146)<5))continue;
+     b.at(a.x,z+.009,a.z,a.yaw,()=>b.floor(0,0,0,.115,3.4,r===eastDrive&&a.x>1020?0xf1eddb:0xe9c563,M.LINE));
     }
   }
   b.detail(()=>{

@@ -1,7 +1,7 @@
 import {icon,btn,safe,weatherIcon,$} from './icons.js';
-import {places,stamps,titleShots} from './places.js';
+import {destinations,stamps,titleShots} from './places.js';
 import {clockText,weekdayText,dayTime,WEATHERS,CLOCK_LABELS} from './sky.js';
-import {releases} from './releases.js';
+import {releases,author} from './releases.js';
 import {PRESETS} from './view.js';
 import {timeLabel} from './game.js';
 import {hypot} from './math.js';
@@ -39,17 +39,19 @@ export function home(g,i){
   ${btn('nextShot','right','下一景','circle',16)}
  </div>`;
 }
-function releaseNote({message,credit,email,repository}){
+function releaseNote({message}){
+ const {credit,email,repository}=author;
  const lines=message.trim().split(/\r?\n/);
- const contact=email?`<span>（Email：<a href="mailto:${safe(email)}">${safe(email)}</a>）</span>`:'';
- const repo=repository?`<span class="repository">GitHub仓库：<a href="${safe(repository)}" target="_blank" rel="noopener noreferrer">${safe(repository)}</a></span>`:'';
- return `<article class="releaseNote">${lines.map(line=>`<p>${safe(line)}</p>`).join('')}${
-  credit||contact||repo?`<div class="signature"><b>${safe(credit||'')}</b>${contact}${repo}</div>`:''
- }</article>`;
+ const contact=`<span>（Email：<a href="mailto:${safe(email)}">${safe(email)}</a>）</span>`;
+ const repo=`<span class="repository">GitHub仓库：<a href="${safe(repository)}" target="_blank" rel="noopener noreferrer">${safe(repository)}</a></span>`;
+ const content=lines.length===1&&message.includes('；')
+  ?`<ol class="changes">${message.split(/(?<=；)/).map(item=>`<li>${safe(item)}</li>`).join('')}</ol>`
+  :lines.map(line=>`<p>${safe(line)}</p>`).join('');
+ return `<article class="releaseNote">${content}<div class="signature"><b>${safe(credit)}</b>${contact}${repo}</div></article>`;
 }
 export function updates(first=false,history=releases){
  const [current,...previous]=history;
- const label=first?current.version+' 更新内容':'更新记录';
+ const label=first?current.version+'版本更新':'更新记录';
  return `<section class="panel updatesPanel" role="dialog" aria-modal="true" aria-labelledby="updatesTitle">
   <div class="updateBanner">
    <div class="releaseArt" role="img" aria-label="东门字母草坪"></div>
@@ -106,7 +108,7 @@ export function mapPanel(g,filter){
  `<div class="mapStat">${icon('medal',19)}足迹 ${g.stampCount} / ${stamps.length}</div>`);
 }
 export function listFor(g,filter){
- return places.filter(o=>filter==='全部'||o.area===filter).map(loc=>{
+ return destinations.filter(o=>filter==='全部'||o.area===filter).map(loc=>{
    const visited=g.profile.stamps[loc.id],isGoal=g.target===loc;
    const isStamp=!!loc.stamp;
    return `<button class="placeItem${visited?' visited':''}" data-act="pin:${loc.id}" data-id="${loc.id}">
@@ -117,10 +119,12 @@ export function listFor(g,filter){
 }
 export function pointDetails(g,q){
  const isGoal=q===g.target;
+ const canGuide=!g.lap&&(g.started||!q.teleport);
+ const guideLabel=!g.started?'进入校园并引导':isGoal?'取消引导':q.teleport?'引导':'步行引导';
  return `<div class="pointDesc"><h3>${q.name}</h3>${q.stamp?'<span>'+(g.profile.stamps[q.id]?'已收录':'可收录')+'</span>':''}</div>
  <p>${q.hint}</p><div class="pointActions">
- ${g.started&&!g.lap?action('route','compass',isGoal?'取消引导':'引导','ghost'):''}
- ${action('travel','pin',g.started?'直接到达':'从这里出发')}</div>`;
+ ${canGuide?action('route','compass',guideLabel,q.teleport?'ghost':''):''}
+ ${q.teleport?action('travel','pin',g.started?'直接到达':'从这里出发'):''}</div>`;
 }
 export function story(g,o){
  const label=o.type==='book'?'至诚书吧':o.type==='talk'?'校园对话':g.location;
@@ -159,7 +163,7 @@ export function settings(g){
 const bindings=[
  ['漫游','compass',[
   ['W A S D','移动'],['鼠标 / 方向键','转动视角'],['Shift','加速'],['空格','跳跃'],['E','交谈、乘车或操作物件'],
-  ['B','骑车或下车'],['V / 空格','车铃或刹车'],['C','校车内换座'],['X','退出跑道计时']
+  ['B','骑上小蓝或下车'],['V / 空格','车铃或刹车'],['C','校车内换座'],['X','退出跑道计时']
  ]],
  ['环境与导航','sun',[
   ['M','地图、引导与传送'],['J','手记与相册'],['T','切换时段'],['R','切换天气'],['L','手电筒'],['H','隐藏或恢复界面'],

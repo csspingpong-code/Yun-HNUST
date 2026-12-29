@@ -145,13 +145,14 @@ function boardwalk(b,s,points,w,y,style,omit=[],lights=true){
 // Chinese bracket sets and a radial tiled roof. Each ridge curves up towards
 // the projecting corners, with a separate underside, tile caps and finial.
 export function roof(b,x,y,z,r,H,n=6,gold=true,yaw=0,rim=false) {
- const tile=gold?0xce7a29:0x3f656f,edgeCol=gold?0xf6b947:0x6691a2;
+ const tile=rim?0x273f43:gold?0xce7a29:0x3f656f,edgeCol=rim?0x385359:gold?0xf6b947:0x6691a2;
+ const timber=rim?0x342c2b:beam;
  const a=PI/n,w=sin(a)*r,d=cos(a)*r;
  b.at(x,y,z,yaw,()=>{
   for(let i=0;i<n;i++){
    b.at(0,0,0,TAU*i/n,()=>{
     const evalP=(u,v,delta=0)=>{
-     const up=H*((1-v)**2.12)+r*((rim?.123:.151)*abs(u)**3.35+.053)*v**4;
+     const up=H*((1-v)**2.12)+r*((rim?.165:.151)*abs(u)**3.35+.053)*v**4;
      return [u*w*v,up+delta,d*v];
     };
     const nu=12,nv=10;
@@ -167,14 +168,14 @@ export function roof(b,x,y,z,r,H,n=6,gold=true,yaw=0,rim=false) {
       if(k===nu-1){
        const v=evalP(1,v1,.075),z=evalP(1,v0,.075);
        b.rod(z,v,.11,.11,edgeCol,M.METAL,8,false);
-       b.rod(evalP(1,v0,-.072),evalP(1,v1,-.072),.113,.116,beam,M.WOOD,7,false);
+       b.rod(evalP(1,v0,-.072),evalP(1,v1,-.072),.113,.116,timber,M.WOOD,7,false);
       }
       // Match the underside tessellation exactly to avoid the red lining
       // intersecting the high curvature near the four/six roof corners.
       b.quad(evalP(x0,v0,-.135),evalP(x1,v0,-.135),evalP(x1,v1,-.135),evalP(x0,v1,-.135),
         rim?0x473329:0x843823,M.WOOD,[x0*w,-v0*r,x1*w,-v0*r,x1*w,-v1*r,x0*w,-v1*r]);
      }
-     b.beam(evalP(x0,1,-.06),evalP(x1,1,-.06),.135,.16,rim?0xe2a339:edgeCol,M.WOOD);
+     b.beam(evalP(x0,1,-.06),evalP(x1,1,-.06),.135,.16,rim?0xbb7639:edgeCol,M.WOOD);
      b.beam(evalP(x0,.987,-.23),evalP(x1,.987,-.23),.147,.212,rim?0x46251c:red,M.WOOD);
     }
     const horn=evalP(1,1,.081);
@@ -188,18 +189,34 @@ export function roof(b,x,y,z,r,H,n=6,gold=true,yaw=0,rim=false) {
         b.rod(evalP(u,v,.042),evalP(u,v2,.042),.024+v*.026,.024+v2*.028,edgeCol,M.ROOF,5,false);
        }
        const c=evalP(u,1,.025);
-       b.ball(...c,.057,.056,.062,rim?0xf8b04a:edgeCol,M.METAL,6,3);
+       if(rim){
+         b.rod(c,[c[0],c[1],c[2]+.082],.072,.071,0xe9a84f,M.METAL,9);
+         b.rod([c[0],c[1],c[2]+.083],[c[0],c[1],c[2]+.097],.043,.039,0xc5863e,M.METAL,7);
+       }else b.ball(...c,.057,.056,.062,edgeCol,M.METAL,6,3);
        if(rim||r>6.2){const p=evalP(u,.99,-.193);b.box(...p,.099,.107,.188,0x492a21,M.WOOD);b.box(p[0],p[1],p[2]+.102,.068,.069,.018,0xf3b948,M.METAL)}
       }
      // Straight rafters cut through the middle of the concave tile surface.
      for(let k=0;k<8;k++){
        const u=k/4-.94;
        for(let j=0;j<4;j++){
-         b.beam(evalP(u,.43+j*.138,-.266),evalP(u,.568+j*.138,-.266),.107,.137,beam,M.WOOD);
+         b.beam(evalP(u,.43+j*.138,-.266),evalP(u,.568+j*.138,-.266),.107,.137,timber,M.WOOD);
        }
      }
     });
    });
+  }
+  if(rim){
+   // Low masonry ridge covers the meeting of the four tiled hips.
+   for(const k of [-1,1]){
+    for(const side of [-1,1]){
+     const x=side*.126;
+     b.quad([x,H-.98,0],[x,H-.98,k*.96],[x,H-.53,k*.96],[x,H+.05,0],0x72726d,M.STONE);
+    }
+    b.quad([-.126,H-.98,k*.96],[.126,H-.98,k*.96],[.126,H-.53,k*.96],[-.126,H-.53,k*.96],0x72726d,M.STONE);
+    b.beam([0,H+.05,0],[0,H-.53,k*.96],.29,.215,0x74736e,M.STONE);
+    b.beam([0,H+.13,0],[0,H-.45,k*.97],.36,.066,0x949690,M.GRANITE);
+   }
+   return;
   }
   b.post(0,H-.31,0,.38,.33,edgeCol,M.METAL,12,.19);
   b.ball(0,H+.04,0,.212,.24,.212,brass,M.METAL,12,7);

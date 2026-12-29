@@ -10,24 +10,27 @@ import {street,registerStreetMeshes} from './street.js';
 import {Walkers} from './life.js';
 import {Motion} from './motion.js';
 import {WeatherFX} from './weather.js';
-import {Game,loadSave} from './game.js';
+import {Game,loadSave,initialQuality} from './game.js';
 import {Router} from './nav.js';
 import {Interface} from './ui.js';
 import {$} from './icons.js';
 import {Sound} from './sound.js';
 import {places,locate,titleShots} from './places.js';
 import {View} from './view.js';
-import {loadTextures} from './texture.js';
+import {textureSet,loadTextures} from './texture.js';
 import {Space} from './space.js';
 import {buildTerrain} from './terrain.js';
 import {heading,PI,atan2,hypot,sin,cos,clamp,min,max} from './math.js';
 
 
-function progress(p,info='正在收集天空和水面的颜色'){
+function progress(p,info){
  $('status').textContent=info+' · '+Math.round(p*100)+'%';
- $('fill').style.width=Math.round(p*100)+'%';
+ $('fill').style.transform='scaleX('+p+')';
 }
-const paint=()=>new Promise(resolve=>setTimeout(resolve,23));
+const paint=()=>new Promise(resolve=>{
+ if(document.hidden)setTimeout(resolve,0);
+ else requestAnimationFrame(()=>setTimeout(resolve,0));
+});
 function failed(e){
  console.error(e.stack||e);
  $('loader').hidden=false;$('loader').style.opacity=1;$('loader').style.pointerEvents='auto';
@@ -36,8 +39,10 @@ function failed(e){
 }
 async function main() {
  const save=loadSave();
- const quality=Number.isInteger(save.settings?.quality)?clamp(save.settings.quality,0,3):2;
- const gui=$('game');await paint();
+ const quality=initialQuality(save.settings?.quality,navigator);
+ save.settings={...save.settings,quality};
+ const gui=$('game');
+ progress(.12,'准备光影与材质');await paint();
  if(!gui.getContext('webgl2',{powerPreference:'high-performance',alpha:false,antialias:false,stencil:false})){
   throw new Error('需要 WebGL 2 才能打开三维校园。请在新版 Edge 或 Chrome 中启用图形加速后重试。');
  }
@@ -46,18 +51,24 @@ async function main() {
    failed(new Error('显卡连接中断。等待图形设备恢复中…'));
  });
  gui.addEventListener('webglcontextrestored',()=>location.reload());
- const assets=await loadTextures(progress);
- progress(.42,'绘制道路与湖泊');await paint();
+ const assets=textureSet();
  const v=new View(gui,assets,quality),b=v.geo,s=new Space();
+ v.precompile();
  function build(label,fn){const t=performance.now();fn();if(__DEV__)console.log(label,(performance.now()-t).toFixed(0))}
- build('terrain',()=>buildTerrain(b,s));
- build('east',()=>eastGate(b,s,assets.atlas));
- build('lake',()=>waterside(b,s,assets.atlas));
- progress(.53,'搭建楼群与图书馆');await paint();
- build('academic',()=>academic(b,s,assets.atlas));
- build('south',()=>south(b,s,assets.atlas));
- build('sports',()=>sports(b,s,assets.atlas));
- build('districts',()=>districts(b,s,assets.atlas));
+ async function layout(){
+   progress(.23,'绘制道路与湖泊');await paint();
+   build('terrain',()=>buildTerrain(b,s));
+   progress(.39,'铺开东门草坪');await paint();
+   build('east',()=>eastGate(b,s,assets.atlas));
+   build('lake',()=>waterside(b,s,assets.atlas));
+   progress(.48,'搭建楼群与图书馆');await paint();
+   build('academic',()=>academic(b,s,assets.atlas));
+   build('south',()=>south(b,s,assets.atlas));
+   progress(.61,'铺设田径场跑道');await paint();
+   build('sports',()=>sports(b,s,assets.atlas));
+   build('districts',()=>districts(b,s,assets.atlas));
+ }
+ await Promise.all([loadTextures(assets,quality),layout()]);
  progress(.68,'铺设环校巴士线路');await paint();
  build('plum',()=>plumGarden(b,s,assets.atlas));
  build('street',()=>street(b,s,assets.atlas));
@@ -113,8 +124,8 @@ async function main() {
    if(!ui.playing||!game.settings.adaptive||game.p.photo||ui.busy||ui.renderOnce){
      total=samples=0;warmup=.94;return;
    }
-   if((warmup-=frameTime)>0||frameTime>.217)return;
-   total+=frameTime;samples++;
+   if((warmup-=frameTime)>0||frameTime>.65)return;
+   total+=min(frameTime,.217);samples++;
    if(total<1.9)return;
    const ms=total*1000/samples;
    total=samples=0;

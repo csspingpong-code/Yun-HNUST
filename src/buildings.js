@@ -1,4 +1,5 @@
 import {ligong,plumCrossing} from './ligong.js';
+import {firstGym} from './gym.js';
 import {photoNorth} from './north.js';
 import {yifu} from './yifu.js';
 import {fifthHall,foreignLanguages} from './faculties.js';
@@ -6,6 +7,7 @@ import {engineering} from './engineering.js';
 import {geoscience} from './geoscience.js';
 import {swimmingPool} from './pool.js';
 import {dining} from './dining.js';
+import {jinxiHall} from './jinxi.js';
 import {lide,lifeScience} from './landmarks.js';
 import {M,UP} from './geo.js';
 import {PI,TAU,abs,max,min,sin,cos,atan2,floor,ceil,round,clamp,hypot,hash,rng,lerp,blend,tint,inRect,rectPoly} from './math.js';
@@ -316,7 +318,6 @@ function teachingBlocks(b,s,a) {
   ['化学楼',492,557,34,13.5,6,'science'],
   ['六区八栋',493,590,36,14.3,5,'cream',0,{eastTitle:true}],
   ['齐白石艺术馆',347,570,42.1,13.5,4,'cream',0,{hipped:true}],
-  ['第一体育馆',513.45,470,34,27,3,'cream',0,{floorHeight:5.24,hipped:true}],
   ['八珍楼',668,477.4,32.35,15.2,4,'science'],
   ['第四教学楼',879,1184,48.77,18.48,6,'cream'],
   ['第三教学楼',965,1298.8,42.27,16,5,'classic'],
@@ -386,9 +387,10 @@ function infirmary(b,s,a){
 export function academic(b,s,a){
  s.reserve(907,990,17,15,.23,'lawn');
  s.reserve(502,607,31,19,0,'lawn');
- s.reserve(510,489,17,11,0,'lawn');
+ firstGym(b,s,a);
  foreignLanguages(b,s,a);fifthHall(b,s,a);engineering(b,s,a);
  geoscience(b,s,a);swimmingPool(b,s,a);dining(b,s,a);
+ jinxiHall(b,s,a);
  photoNorth(b,s,a);liGroup(b,s,a);yifu(b,s,a);lifeScience(b,s,a);northLibrary(b,s,a);teachingBlocks(b,s,a);infirmary(b,s,a);
 }
 

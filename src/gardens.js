@@ -1,6 +1,6 @@
 import {M,UP} from './geo.js';
 import {PI,TAU,cos,sin,max,ceil,sq,lerp,rng,tint,hypot,bounds,dist} from './math.js';
-import {ground,byRoad,lakeAt,sakura,square,westSteps,westBank,southBank} from './plan.js';
+import {ground,byRoad,lakeAt,sakura,square,westSteps,westBank,southBank,libraryPond,pondSteps} from './plan.js';
 import {anchor,deck,plot} from './space.js';
 import {plaza,stair,brass,iron,label} from './craft.js';
 import {addTree} from './flora.js';
@@ -80,7 +80,7 @@ function blossomHill(b,s){
  b.at(x,.094,z,0,()=>{
    b.post(0,h-.18,0,6.751,.187,0xcbbca4,M.TILE,48);
    b.ring(0,h+.012,0,6.41,.042,0x8d7759,M.GRANITE,48,4);
-   for(const yaw of [0,PI/2])b.at(0,0,0,yaw,()=>{
+   for(const yaw of [0,PI/2,PI])b.at(0,0,0,yaw,()=>{
      flights(b,s,sakura,3.64,20,'cherry');
      for(const side of [-1,1])lantern(b,s,side*2.37,h,5.82);
    });
@@ -182,7 +182,64 @@ export function mingSteps(b,s){
  });
 }
 
+function libraryShore(b,s){
+ const {bank,edge}=libraryPond;
+ // Both flights face the water and join the same lower walkway.
+ for(const p of pondSteps){
+   b.at(p.x,bank+.094,p.z,p.yaw,()=>{
+     flights(b,s,p,p.width,13,'cherry');
+     plaza(b,s,0,p.run+.86,p.width+.26,1.84,0xc1b8a7,M.TILE,.008,false);
+     for(const side of [-1,1]){
+       lantern(b,s,side*2.73,p.h-.03,0);
+       b.box(side*2.24,.095,p.run,.36,.38,.36,granite,M.GRANITE);
+     }
+   });
+   // The two crossings line up with the foot of the library forecourt
+   // and the north approach to the cherry pavilion.
+   const road=byRoad(p.x,p.z+(p.yaw?2:-2),0,null,true);
+   const q=road.c.at(p.x-road.p[0][0]);
+   b.at(q.x,.111,q.z,q.yaw,()=>{
+     const count=2*Math.floor(road.width/1.6)+1;
+     for(let j=0;j<count;j++)b.floor((j-(count-1)/2)*.74,0,0,.416,3.96,0xf0ecdb,M.LINE);
+   });
+ }
+ plaza(b,s,sakura.x,634.89,4.28,4.06,0xc2b9a8,M.TILE,.088,false);
+ s.reserve(sakura.x,704.8,6.8,25.5,0,'lawn');
+ s.reserve(sakura.x,726.5,8.5,19.5,0,'lawn');
+ // Low flowering shrubs frame the two stair runs without obscuring the
+ // sightline between the library and the pavilion.
+ for(const p of pondSteps)for(const side of [-1,1]){
+   for(let i=0;i<10;i++){
+     const x=p.x+side*(3.28+.42*cos(i*2.39)+Math.max(0,i-6)*.61);
+     const z=p.z+(p.yaw?-1:1)*(.75+Math.min(i,6)*.49+.15*sin(i*1.13));
+     const y=ground(x,z);
+     if(byRoad(x,z,.44))continue;
+     s.bushes.push({x,z,y:y-.18,r:.71+.12*cos(i*1.62),h:.76+.13*sin(i),c:0x98b46b});
+     if(i%3===1)s.bushes.push({x:x+side*.2,z,y:y+.24,r:.54,h:.49,c:0xffdfdf,flowers:true});
+   }
+ }
+ for(const [x,z,type,scale] of [[338.7,656.6,3,.9],[346,652.3,2,.79],[385,650.1,3,.91],
+   [391,654,2,.85],[336,686,3,.94],[345,687,2,.86],[381,689,3,.88],[390,685,2,.89]]){
+   if(s.clear(x,z,.97)&&ground(x,z)>-.16)addTree(s,x,z,type,scale,x+z);
+ }
+ // Dark timber handrails on stone piers follow the coping. One pier per
+ // joint avoids overlapping end posts at the rounded corners of the pond.
+ for(let i=0;i<edge.length;i++){
+   const a=edge[i],d=edge[(i+1)%edge.length],n=ceil(dist(a,d)/2.62);
+   for(let j=0;j<n;j++){
+     const x=lerp(a[0],d[0],j/n),z=lerp(a[1],d[1],j/n);
+     b.box(x,bank+.564,z,.147,.956,.147,0x817b70,M.GRANITE);
+     b.box(x,bank+.22,z,.24,.194,.24,granite,M.GRANITE);
+   }
+   b.beam([a[0],bank+1.063,a[1]],[d[0],bank+1.063,d[1]],.156,.101,0x77452e,M.WOOD);
+   for(const h of [.42,.715])b.beam([a[0],bank+h,a[1]],[d[0],bank+h,d[1]],.046,.048,iron,M.METAL);
+   s.wall(a,d,.18,bank+1.13,bank-.31,'rail');
+ }
+ s.interact('water',sakura.x,654.45,bank+1.06,'投石戏水',{range:2.85,target:[sakura.x,661],omni:true});
+}
+
 export function northernGardens(b,s,a){
+ libraryShore(b,s);
  blossomHill(b,s);
  osmanthus(b,s,a);
 }

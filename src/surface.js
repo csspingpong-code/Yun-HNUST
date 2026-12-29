@@ -223,7 +223,13 @@ void main() {
  float ao=vDye.a;
  bool foliage=m==20||m==21||m==22;
  bool horizontal=N.y>.62;
- bool groundMat=(m==1||m==2||m==3||m==10||m==12||m==13||m==14||m==35);
+ // Repeated meshes are plants, people and street furniture. Compile out
+ // the terrain and building-only paths in their fragment program.
+ #ifdef CAMPUS_INSTANCES
+ const bool fixedSurface=false;
+ #else
+ const bool fixedSurface=true;
+ #endif
  bool interior=abs(p.x-903.)<23.3&&abs(p.z-1420.)<13.17&&p.y<6.26;
  float weatherMask=interior?0.:1.;
  if(surfaceWeather.x+surfaceWeather.y>.001){
@@ -248,11 +254,11 @@ void main() {
    }else if(d>=5.88&&vDye.r>.77)discard;
    if(dot(N,V)<0.)N=-N;
    N=normalize(N+vec3(0.,.58,0.));
- }else if(m==19||m==25||m==29||m==30){
+ }else if(m==19||(fixedSurface&&(m==25||m==29||m==30))){
   vec4 label=texture(labels,vUV);
   if(label.a<.46)discard;
   base*=label.rgb;
- }else if(m==31){
+ }else if(fixedSurface&&m==31){
    // Glazed strips with a narrow grey joint, as used on the west bank wall.
    vec2 cell=vUV*vec2(13.8,5.7),aa=max(fwidth(cell),vec2(.001));
    vec2 mortar=1.-smoothstep(vec2(.027,.013)-aa*.5,vec2(.027,.013)+aa*.5,abs(fract(cell)-.5));
@@ -266,7 +272,7 @@ void main() {
   vec2 pos=vUV/param.w;
   vec3 sampled=texture(colorTiles,vec3(pos,float(texLayer))).rgb;
   vec3 value=sampled*255./param.xyz;
-  if(m==35){
+  if(fixedSurface&&m==35){
    // A broad poured surface with hairline control joints. Filter the joint
    // analytically so that distant seams do not blink at grazing angles.
    vec2 slab=p.xz-vec2(446.,707.02);
@@ -277,7 +283,7 @@ void main() {
    float variation=vnoise(p.xz*.64)*.07+vnoise(p.xz*.20)*.118;
    value=mix(vec3(.93),value,.69)*(.94+variation-.24*max(joint.x,joint.y));
   }
-  if(m==1){
+  if(fixedSurface&&m==1){
    vec2 st=p.xz;
    vec3 ext=texture(colorTiles,vec3(st*.046,11.)).rgb*vec3(2.31,2.59,4.0);
    float greenVariation=vnoise(st*.082)*.65+.35*vnoise(st*.48);
@@ -307,7 +313,7 @@ void main() {
   }
   // Pressed paving on the two camphor avenues. Smooth the incised
   // quarter-circles to a plain tile before their spacing falls below a pixel.
-  if(m==3&&horizontal&&d<28.&&((p.x>473.&&p.x<499.&&p.z>721.&&p.z<760.)||(p.x>560.&&p.x<585.&&p.z>655.&&p.z<706.))){
+  if(fixedSurface&&m==3&&horizontal&&d<28.&&((p.x>473.&&p.x<499.&&p.z>721.&&p.z<760.)||(p.x>560.&&p.x<585.&&p.z>655.&&p.z<706.)||(p.x>520.&&p.x<645.&&p.z>523.&&p.z<587.))){
      vec2 q=p.xz*2.5;
      vec2 cell=fract(q);
      vec2 center=mod(floor(q),2.);
@@ -328,6 +334,8 @@ void main() {
              ||(p.x>405.&&p.x<473.&&p.z>546.&&p.z<627.)
              ||(p.x>412.&&p.x<503.&&p.z>717.&&p.z<764.)
              ||(p.x>360.&&p.x<401.&&p.z>395.&&p.z<538.)
+             ||(p.x>516.&&p.x<660.&&p.z>521.&&p.z<588.)
+             ||(p.x>1018.&&p.x<1154.&&p.z>789.&&p.z<819.)
              ||(p.x>555.&&p.x<605.&&p.z>655.&&p.z<778.);
     if(painted){
       base=vec3(.89,.865,.804);
@@ -381,9 +389,9 @@ void main() {
  }else if(m==32||m==33){
    col+=albedo*sunColor*(.062+.22*pow(sat(dot(D,keyDir)),3.))*shadow;
    col+=albedo*ambient*.269;
- }else if(m==50){
+ }else if(fixedSurface&&m==50){
    col=lobbyGlass(p,D,N,R,albedo,shadow,d)*(.87+.13*ao);
- }else if(m==16||m==17) {
+ }else if(fixedSurface&&(m==16||m==17)) {
    col=windowMaterial(albedo,vUV,N,V,R,d,m==16,emit)*(.72+.28*shadow)*ao;
    col+=sunColor*shadow*pow(sat(dot(R,keyDir)),76.)*.66;
  }else if(m==18||m==30){
@@ -393,15 +401,15 @@ void main() {
  }else if(m==27){
    emit=albedo*(.1+.62*night);
    col=mix(col,environment(R),.31);
- }else if(m==36){
+ }else if(fixedSurface&&m==36){
    col=mix(col,albedo*polishedSteel(R,p,shadow)*ao,(1.-frost)*.87);
- }else if(m==37){
+ }else if(fixedSurface&&m==37){
    // Diffuse glazing between the lattice chords. Only the frame casts
    // a hard shadow. The entire pane intercepts rain and drifting snow.
    vec3 skylight=environment(vec3(D.x,abs(D.y),D.z));
    vec3 pane=mix(skylight,ambient,.31)*vec3(.72,.84,.91);
    col=mix(pane+.13*sunColor,col,frost*.94);
- }else if(m==38){
+ }else if(fixedSurface&&m==38){
    // The pool has clear, shallow water over lane tiles. Local UVs are
    // metres from the south-west corner, with two metres between lanes.
    vec2 wave=texture(normalTiles,vec3(p.xz*.076+clock*vec2(.009,.017),6.)).xy;
@@ -433,7 +441,7 @@ void main() {
    float power=m==23?68.:32.;
    col+=sunColor*(shadow*spec*pow(sat(dot(N,normalize(V+keyDir))),power))*(ndl>0.?1.:0.);
  }
- if(m==34){
+ if(fixedSurface&&m==34){
    vec2 uv=vUV*vec2(2.16,1.87);
    vec3 wrinkle=texture(normalTiles,vec3(uv,6.)).rgb-.5;
    vec3 coat=normalize(N+wrinkle.xzy*.39);

@@ -6,8 +6,8 @@ import {Water} from './water.js';
 import {Shelter,fleetSize} from './shelter.js';
 import {Builder,MeshStore} from './geo.js';
 import {cos,sin,min,max,clamp,sq,floor,lerp} from './math.js';
-import {canvas} from './texture.js';
-import {mingLake} from './plan.js';
+import {canvas,loadTextures} from './texture.js';
+import {mingLake,libraryPond} from './plan.js';
 import {basins} from './levels.js';
 
 export const PRESETS=[
@@ -19,6 +19,8 @@ export const PRESETS=[
 
 const u=value=>({value});
 const vec=()=>new T.Vector3();
+function releaseBuffer(){this.array=null}
+function releasePixels(texture){texture.image.data=null}
 const shadowTarget=(size)=>{
   const target=new T.WebGLRenderTarget(size,size,{depthBuffer:true,stencilBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
   const depth=target.depthTexture=new T.DepthTexture(size,size,T.UnsignedIntType);
@@ -56,7 +58,8 @@ function lightmap(s){
  // The previously opaque alpha channel stores the depth below the street
  // for ground splashes. Keep open water at zero, it has its own rain shader.
  const sx=bounds[2]/size,sz=bounds[3]/size;
- const lower=[[mingLake.x0-17,mingLake.z0-15,mingLake.x1+16,mingLake.z1+28],...basins.map(b=>b.bounds)];
+ const lower=[[mingLake.x0-17,mingLake.z0-15,mingLake.x1+16,mingLake.z1+28],
+   [libraryPond.x0-8,libraryPond.z0-9,libraryPond.x1+8,libraryPond.z1+8],...basins.map(b=>b.bounds)];
  for(const [x0,z0,x1,z1] of lower)for(let j=floor((z0-bounds[1])/sz);j<=(z1-bounds[1])/sz;j++){
   for(let i=floor((x0-bounds[0])/sx);i<=(x1-bounds[0])/sx;i++){
    const f=s.floorAt(bounds[0]+(i+.5)*sx,bounds[1]+(j+.5)*sz);
@@ -128,6 +131,7 @@ export class View {
   };
   const mat=(vertexShader,fragmentShader,params={})=>new T.ShaderMaterial({uniforms:this.shared,vertexShader,fragmentShader,glslVersion:T.GLSL3,side:T.DoubleSide,...params});
   this.mat=mat(sceneVS,sceneFS);
+  this.instances=mat(sceneVS,sceneFS,{defines:{CAMPUS_INSTANCES:1}});
   this.depthMat=mat(sceneVS,depthFS,{colorWrite:false,polygonOffset:true,polygonOffsetFactor:1.5,polygonOffsetUnits:2.});
   this.sky=new T.Mesh(new T.SphereGeometry(12,36,16),mat(skyVert,skyFrag,{side:T.BackSide,depthWrite:false}));
   this.sky.frustumCulled=false;this.sky.renderOrder=4;this.scene.add(this.sky);
@@ -138,13 +142,42 @@ export class View {
   this.water=new Water(this.scene,this.shared,r);
   this.frame=0;this.dirty=true;this.scale=1;this.setQuality(quality);
  }
+ precompile(){
+  // Queue shader links before building the campus. Compile against the same
+  // linear target as the scene. The two mesh types need different vertex shaders.
+  const {renderer:r,camera,scene,sky,post}=this;
+  const previews=new T.Group();
+  for(const material of [this.mat,this.depthMat]){
+    const batch=new T.InstancedMesh(sky.geometry,material===this.mat?this.instances:material,1);
+    batch.setColorAt(0,new T.Color(0xffffff));
+    previews.add(new T.Mesh(sky.geometry,material),batch);
+  }
+  r.setRenderTarget(post.main);
+  r.compile(previews,camera,scene);
+  r.compile(scene,camera);
+  if(this.opts.bloom)r.compile(new T.Mesh(post.plane.geometry,post.blur),post.cam,post.scene);
+  r.setRenderTarget(null);
+  r.compile(post.scene,post.cam);
+  r.getContext().flush();
+ }
  build(s){
   this.space=s;this.store.finish();
-  for(const node of this.store.nodes)if(node.userData.level!==3)node.layers.enable(1);
   s.shelter=new Shelter(this.store.nodes);this.shared.roofHeight.value=s.shelter.texture;
   this.shared.groundInfo.value=lightmap(s);
+  // Shelter has finished reading the static triangles. Each chunk can now
+  // release its CPU copy after its first draw. Keep dynamic meshes and the
+  // CPU roof grid for weather and movement. A restored context reloads main.
+  for(const {geometry:g,layers,userData} of this.store.nodes){
+    if(userData.level!==3)layers.enable(1);
+    for(const attr of Object.values(g.attributes))attr.onUpload(releaseBuffer);
+    g.index.onUpload(releaseBuffer);
+  }
+  for(const t of [this.shared.groundInfo.value,this.assets.albedo,this.assets.normals])t.onUpdate=releasePixels;
  }
  setQuality(q) {
+   if(this.space&&q!==this.quality){
+     loadTextures(this.assets,q).then(()=>{this.dirty=true}).catch(e=>console.warn('纹理调整失败',e));
+   }
    this.quality=q;
    const opts=this.opts=PRESETS[q];
    this.scale=1;

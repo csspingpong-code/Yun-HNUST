@@ -1,6 +1,6 @@
 import {PI,abs,atan2,hypot,sin,cos,clamp,heading,sq,min,max} from './math.js';
 import {byRoad,lakeAt,ground,mingLake} from './plan.js';
-import {firstTrack,pitch} from './levels.js';
+import {firstTrack,pitch,foreignHall,gymBoard} from './levels.js';
 const goalZ=firstTrack.z-pitch(firstTrack).half;
 
 export const titleShots=[
@@ -22,7 +22,7 @@ const entries=[
  ['sakura','樱花园','北校','春天的回声','沿两段石阶登上樱花山，在赏樱亭下摇响风铃。',[361,772,361,743,8.76],23],
  ['plum','梅花园','月湖','梅香','从梅花园沿两段石阶登上山顶，近看白色天线。',[725,979,725,948,12],19],
  ['ming','明湖','北校','湖心小岛','从西侧石桥上岛，经过长廊，找一处可以看水的位置。',[458.68,633.65,489,646,mingLake.bank+2.67],34],
- ['avenue','樱花路','北校','树荫下的路','斑马线、单车和一排香樟。沿路走，等夕阳透过枝叶。',[310.5,726,309,655,2.83],17],
+ ['avenue','樱花路','北校','树荫下的路','斑马线、小蓝和一排香樟。沿路走，等夕阳透过枝叶。',[310.5,726,309,655,2.83],17],
  ['southlib','第一图书馆','南校','书页里的光','走上正门台阶，推门进入至诚书吧。每排书架都有一段小故事。',[903,1468,903,1427,11.92],38],
  ['south','南门','南校','从这里再见','穿过校名石旁的通道，回望南广场和图书馆的塔顶。',[903,1599.26,903,1575,4.44],25],
  ['lotus','荷花池','北校','湖心亭','在十教东侧，沿红桥到湖心亭投石戏水。',[485,535,485,518,3.27],16],
@@ -30,7 +30,7 @@ const entries=[
  ['library','至诚书吧','南校','校园阅读空间','四组书架、窗边的座位和一本留言簿。',[903,1428.81,903,1409,2.64],12],
  ['southSquare','南广场','南校','广场漫步','沿广场中轴向北走，远处是第一图书馆。',[903,1524.4,903,1511,2.56],19],
  ['goal','北校足球场','北校','十二米射门','面向球门，走近足球按互动键射门。',[447,goalZ+14.76,447,goalZ,firstTrack.base+.347],19],
- ['southfield','第三田径场','南校','南校跑道','选择跑道计时，试着刷新个人纪录。',[1017.4,1077,1006,1053,5.67],43],
+ ['southfield','第三田径场','南校','南校跑道','在蓝色露天看台上歇一会儿，或到起跑线挑战个人纪录。',[1017.4,1077,1006,1053,5.67],43],
  ['oldfield','第二田径场','北校','林间球场','与樱花园隔路相望。',[267,721,267,682,2.62],37],
  ['ten','第十教学楼','北校','十教','向北穿过林荫路，就到了第一田径场。',[430,536,430,517,7.14],20],
  ['eight','第八教学楼','北校','八教','沿湖小径通向明湖。',[531,770,529,750,10.04],21],
@@ -43,7 +43,7 @@ const entries=[
  ['liyan','立言楼','月湖','立言楼','这里是四立楼的西北角。',[741,845,740,826,7.3],19],
  ['arts','美术楼','北校','美术楼','美术楼斜对路口，穿过石柱之间的门廊，向东走就是十教。',[319.4,488.65,330,509,7],16],
  ['international','国际教育楼','北校','路口','沿明湖北路向西，过斑马线就是国际教育楼。',[311.8,484,287,472,5],12],
- ['foreign','外语楼','北校','外国语学院','穿过两排单车，走上南门的圆柱门廊。',[350.13,492.65,350.13,477.32,7.3],14],
+ ['foreign','外语楼','北校','外国语学院','穿过两排小蓝，走上南门的圆柱门廊。',[foreignHall.x,foreignHall.z+21.35,foreignHall.x,foreignHall.z+8.11,7.3],14],
  ['sevenRoad','第一田径场西路','北校','前往七区','跟随绿色路灯向七区走。',[377.3,484.5,376,450,3],13],
  ['seven','七区北侧小门','北校','小门','找找校名旁的校徽。',[294.6,327.1,291.33,318,1.96],9],
  ['northSquare','北图东北广场','北校','书画展厅','走过树阵和展览立柱，沿石阶到达展厅。',[385,595,380,561,3.7],15],
@@ -59,7 +59,7 @@ const entries=[
  ['infirmary','校医院','北校','五区南侧','沿五区篮球场向西，到路口后往南看。',[187,798.4,191,822,7.23],16],
  ['bazhen','八珍楼西亭','北校','听荷轩','穿过林间小径，坐在亭中看树影。',[565,540,565,526,2.82],14],
  ['bank','逸夫楼西侧','南校','银行门前','沿湖西路向北走，在逸夫楼站乘车。',[813.345,1030.903,826.115,1031.087,5],10],
- ['five','第五教学楼','南校','五教南门','银白网架下面是正门，向南走到四区篮球场。',[960.23,1001.29,960.23,986.72,5.47],17],
+ ['five','第五教学楼','南校','五教南门','银白网架下面是正门。沿东侧栏杆走到东北角，登上台阶可以走进内院和连廊。',[960.23,1001.29,960.23,986.72,5.47],17],
  ['civilEast','土木楼东门','南校','土木楼东门','走上两段台阶，回头可以看到五教和篮球场。',[941,1008.86,919.66,1008.86,10.07],14],
  ['civilLab','土木实验中心','南校','土木实验中心','从土木楼东门沿高台向南走，红色雨檐下是实验中心东门。',[929.368,1037.66,922.71,1032.16,7.329],8],
  ['safetyLab','资安实验中心','南校','资安实验中心','绿色金属大门前有一片黄色网格，向北是土木实验中心。',[938.56,1057.641,927.65,1060.71,4.751],10],
@@ -67,13 +67,21 @@ const entries=[
  ['pool','露天游泳池','南校','湖东路东侧','从南侧入口下台阶，沿池畔走到蓝色看台。',[951.01,1158.42,963.87,1135.04,-1.386],18],
  ['sanbai','三白馆','南校','三食堂','咖啡店两边的楼梯都通往二层回廊。',[990.37,1177.16,1010.69,1176.46,3.538],14],
  ['erzhi','二至坊','南校','二食堂','从科教路往东走，网架雨棚下的宽台阶通向正门。',[996.73,1206.867,1009.511,1210.33,3.458],15],
- ['gymBoard','第一体育馆','北校','体育馆路牌','在双面红顶路牌前按 E 查看校园地图。',[501.93,488.882,501.921,491.087,1.468],10],
+ ['gymBoard','第一体育馆','北校','体育馆路牌','在双面红顶路牌前按 E 查看校园地图。',[gymBoard.x,gymBoard.z+2.205,gymBoard.x,gymBoard.z,1.468],10],
+ ['jinxi','锦熙楼','北校','锦熙楼西门','从化学楼向东过街。沿西南角的台阶走下去，在店铺前的餐桌边坐坐。',[537.9,552,551,552,2.92],11],
  ['terrace','北田西南角','北校','弯道看台','从绿栏杆之间下台阶，沿跑道往左走就是计时起点。',[418.8,479.98,440.67,470.69,.308],9]
 ];
+// Keep the journal order and the proximity triggers independent of fast travel.
+const teleportIds=new Set([
+ 'east','ligong','guan','lide','moon','yifu','five','southfield','geo','erzhi','southlib','south',
+ 'north','mingSquare','zhixing','oldfield','sakura','infirmary','northgate',
+ 'field','foreign','ten','bazhen'
+]);
 export const places=entries.map(([id,name,area,title,hint,p,range],i)=>{
  const [x,z,tx,tz,h]=p;
- return {id,name,area,title,hint,x,z,tx,tz,h,range,index:i,stamp:i<12?i+1:0};
+ return {id,name,area,title,hint,x,z,tx,tz,h,range,index:i,stamp:i<12?i+1:0,teleport:teleportIds.has(id)};
 });
+export const destinations=places.filter(p=>p.teleport);
 export const stamps=places.filter(p=>p.stamp);
 export const byID=id=>places.find(p=>p.id===id);
 export function locate(s,x,z,r=.44,feet=0) {
@@ -94,9 +102,9 @@ export function setView(p,x,z,tx,tz,targetY,world,eye=1.68) {
  p.pitch=clamp(atan2(targetY-(p.y+eye),hypot(tx-p.x,tz-p.z)),-.82,.76);
  p.roll=0;p.vx=p.vz=p.vy=p.speed=0;p.bob=0;p.cameraY=p.y+eye;
 }
-export function nearSpot(x,z){
+export function nearSpot(x,z,candidates=places){
  let score=Infinity,spot=null;
- for(const o of places){
+ for(const o of candidates){
    const d=sq(x-o.x)+sq(z-o.z),dd=sq(x-o.tx)+sq(z-o.tz);
    const f=min(d,dd*1.035)/sq(o.range);
    if(f<=1&&f<score){score=f;spot=o}
@@ -105,9 +113,15 @@ export function nearSpot(x,z){
 }
 export function district(x,z,spot){
  if(abs(x-903)<23.34&&abs(z-1420)<13.2)return '至诚书吧';
+ if(x>382&&x<413&&z>469&&z<490.5)return '北田西南角';
+ if(x>950.5&&x<989.4&&z>955.9&&z<986.9)return '第五教学楼';
+ if(x>547&&x<592&&z>542&&z<569)return '锦熙楼';
+ if(x>496&&x<533&&z>389&&z<422)return '第一体育馆';
  if(spot)return spot.name;
+ if(x>1137&&z>790&&z<854)return x>1159.5?'东门外广场':'东门入口';
  if(x>700&&z>784&&z<1001)return x>1016?'东门草坪':'月湖畔';
  if(x>405&&x<472&&z>546&&z<630)return '桂花园';
+ if(x>329&&x<398&&z>647&&z<693)return '桃园水榭';
  if(sq(x-361)+sq(z-743)<sq(40))return '樱花园';
  if(x>443&&x<565&&z>588&&z<685)return '明湖畔';
  if(x>650&&z>448&&x<905&&z<783)return '八区';

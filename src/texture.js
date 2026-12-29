@@ -1,6 +1,5 @@
 import * as T from 'three';
 import {PI,TAU,cos,sin,sqrt,rng,tint,hex,pack,lerp,floor,max,min,clamp} from './math.js';
-import {roads,lakes} from './plan.js';
 
 export function canvas(w,h=w){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 export function makeTexture(c,repeat=false){
@@ -13,33 +12,81 @@ export async function imageAsset(name){
  const im=new Image(); im.src=window.GAME_ASSETS[name];
  await im.decode();return im;
 }
-async function tileArray(prefix,N,size){
+async function tileArray(array,prefix,N,size){
+ // Pixel buffers are released after upload. The dimensions still identify
+ // the live GPU allocation when switching between presets.
+ if(array.image.width===size&&array.image.depth===N)return;
  const layer=size*size*4, bytes=new Uint8Array(layer*N);
  const c=canvas(size), ctx=c.getContext('2d',{willReadFrequently:true});
  ctx.translate(0,size);ctx.scale(1,-1);
- for(let i=0;i<N;i++){
-   const img=await imageAsset(prefix+(i+1));
-   ctx.drawImage(img,0,0,size,size);
-   bytes.set(ctx.getImageData(0,0,size,size).data,i*layer);
+ // Keep a small decode queue in flight. Each completion copies its own
+ // numbered layer synchronously before the next one reuses the canvas.
+ let next=0;
+ async function worker(){
+   while(next<N){
+    const i=next++,img=await imageAsset(prefix+(i+1));
+    ctx.drawImage(img,0,0,size,size);
+    bytes.set(ctx.getImageData(0,0,size,size).data,i*layer);
+   }
  }
+ await Promise.all(Array.from({length:5},worker));
  c.width=c.height=1;
- const array=new T.DataArrayTexture(bytes,size,size,N);
+ if(array.version)array.dispose();
+ array.image={data:bytes,width:size,height:size,depth:N};
  array.minFilter=T.LinearMipmapLinearFilter;array.magFilter=T.LinearFilter;
  array.generateMipmaps=true;array.wrapS=array.wrapT=T.RepeatWrapping;
  array.anisotropy=4;array.needsUpdate=true;
  return array;
 }
-export async function loadTextures(progress){
- const sky=Promise.all([0,1,2,3,4].map(async i=>{
-   const im=await imageAsset('sky'+i);
-   const t=new T.Texture(im); t.wrapS=T.RepeatWrapping;t.needsUpdate=true;return t;
- }));
- const n=tileArray('n',15,512),a=tileArray('a',15,1024);
- const atlas=new Atlas(),leaves=foliage();
- const normals=await n;progress(.28);
- const albedo=await a;progress(.38);
- const panoramas=await sky;
- return {atlas,leaves,normals,albedo,panoramas};
+export function textureSet(){
+ return {atlas:new Atlas(),leaves:foliage(),normals:new T.DataArrayTexture(),
+   albedo:new T.DataArrayTexture(),panoramas:Array.from({length:5},()=>new T.Texture())};
+}
+async function panorama(t,i,limit){
+ const width=min(limit,i<2?4096:3072);
+ if(t.image?.width===width)return;
+ const name='sky'+i;
+ let image,flip=true;
+ if(typeof createImageBitmap==='function'){
+   try{
+     const src=window.GAME_ASSETS[name],raw=src.slice(src.indexOf(',')+1);
+     const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(raw):Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
+     image=await createImageBitmap(new Blob([bytes],{type:'image/webp'}),{
+       imageOrientation:'flipY',resizeWidth:width,resizeHeight:width/2,resizeQuality:'high'
+     });
+     flip=false;
+   }catch{} // Older browsers may not support resizing a WebP bitmap.
+ }
+ if(!image){
+   image=await imageAsset(name);
+   if(image.width>width){
+    const smaller=canvas(width,width/2);
+    smaller.getContext('2d').drawImage(image,0,0,width,width/2);
+    image=smaller;
+   }
+ }
+ if(t.image){t.dispose();t.image.close?.()}
+ t.image=image;t.flipY=flip;
+ // Sky and steel reflections always sample LOD 0.
+ t.generateMipmaps=false;t.minFilter=T.LinearFilter;
+ t.wrapS=T.RepeatWrapping;t.needsUpdate=true;
+}
+// Retain the uniform objects during quality changes. Only one set of
+// decodes can run at a time, even if the player clicks several presets.
+export function loadTextures(assets,quality){
+ assets.requested=Math.min(2,quality);
+ if(!assets.loading)assets.loading=(async()=>{
+   while(assets.loaded!==assets.requested){
+    const q=assets.requested;
+    await Promise.all([
+      ...assets.panoramas.map((t,i)=>panorama(t,i,[1536,2048,4096][q])),
+      tileArray(assets.normals,'n',15,q===0?256:512),
+      tileArray(assets.albedo,'a',15,q===0?512:1024)
+    ]);
+    assets.loaded=q;
+   }
+ })().finally(()=>assets.loading=null);
+ return assets.loading;
 }
 
 export class Atlas {

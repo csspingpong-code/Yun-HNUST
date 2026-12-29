@@ -119,17 +119,20 @@ export class Water {
  }
  update(dt,t,cam,frustum) {
    const {x,z}=cam.position;
-   this.near=this.distance(x,z);this.visible=false;
+   this.near=this.distance(x,z);
    // Share a single planar reflection pass. A distant lake on a different
    // plane uses the sky reflection until it becomes the closest visible lake.
    let closest=Infinity;
    for(const m of this.meshes){
      if(!frustum.intersectsObject(m))continue;
-     this.visible=true;
      const lake=m.userData.lake;
      const d=lineDistance(x,z,lake.edge,true);
      if(d<closest){closest=d;this.level=lake.level}
    }
+   // A nearby lake behind the camera must not trigger a mirror pass for
+   // an unrelated, far-away patch of water that happens to be in view.
+   this.visible=closest<=156;
+   this.reflectionDistance=closest;
    this.elapsed+=dt;
    if(this.near<34&&this.elapsed>2.4){
      this.splash(x+sin(t*4.1)*14,z+cos(t*2.4)*11,t,.028);this.elapsed=0;
@@ -137,8 +140,9 @@ export class Water {
  }
  render(camera,target,quality,frame,force=false){
    const u=this.uniforms;
-   if(!quality||!this.visible||this.near>156){u.useReflection.value=0;return}
-   if(!force&&u.useReflection.value&&this.level===u.mirrorLevel.value&&frame%(this.near<48&&quality>2?1:this.near<48&&quality===2?2:3)!==0)return;
+   if(!quality||!this.visible){u.useReflection.value=0;return}
+   const close=this.reflectionDistance<48;
+   if(!force&&u.useReflection.value&&this.level===u.mirrorLevel.value&&frame%(close&&quality>2?1:close&&quality===2?2:3)!==0)return;
    u.mirrorLevel.value=this.level;
    const cam=this.camera;
    const dir=camera.getWorldDirection(this._dir);dir.y*=-1;

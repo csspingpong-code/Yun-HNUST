@@ -2,10 +2,10 @@ import {canvas} from './texture.js';
 import {roads,lakes,outline} from './plan.js';
 import {moonEnds,guanWalk,lakeWalk,mingWest,lotusWalk} from './waterside.js';
 import {rectPoly,oriented,TAU,PI,sin,cos,clamp,floor,min,max,sq,hypot,abs,rng,lerp} from './math.js';
-import {places,byID} from './places.js';
+import {destinations} from './places.js';
 import {stations,busLine} from './street.js';
 import {tracks,oval} from './sports.js';
-import {pool,pitch} from './levels.js';
+import {pool,pitch,gym,jinxi} from './levels.js';
 
 const left=-50,top=233,w=1300,h=1460,middleX=597,middleZ=961;
 const line=(c,p)=>{c.beginPath();for(const [x,z] of p)c.lineTo(x,z)};
@@ -17,8 +17,9 @@ function circle(c,x,z,r,col){
 const northLabel=[['北校区',443,458],['月 湖',841,970],['南校区',875,1381],['明湖',514,609]];
 const minorLabels=[
  ['一区',1024,1512],['二区',743,1448],['三区',1027,1301],['四区',1029,931],['五区',288,851],
- ['六区',219,589],['七区',281,389],['八区',789,568],['第二田径场',267,707],['第三田径场',1041,1057],
- ['第一田径场',447,443],['北门',561,878],['第一体育馆',513.45,470],['生物园',560,398],['荷花池',485,516],['桂花园',444,589],
+ ['六区',219,589],['七区',281,389],['八区',789,568],
+ ['第一体育馆',gym.x,gym.z],['生物园',560,398],['荷花池',485,516],['桂花园',444,589],
+ ['锦熙楼',(jinxi.west+jinxi.east)/2,550],['化学楼',492,557],['八珍楼',668,477.4],
  ['立德路',770,895],['燕子塘',1068,955],['月湖路',659,918],['明湖',523,637],['樱花路',315,768]
 ];
 function renderBase(s) {
@@ -30,7 +31,7 @@ function renderBase(s) {
   road(c,[[i*100,top],[i*100,top+h]],'#cddae6',.66);
   road(c,[[left,i*100+300],[left+w,i*100+300]],'#cddae6',.66);
  }
- for(const p of [[[53,309],[696,240],[1125,215]],[[688,236],[741,433],[945,794],[1176,823]],[[82,1702],[627,1645],[1166,1566]],[[548,902],[587,1362],[597,1637]],[[1176,270],[1150,1630]]])road(c,p,'#f6faff',18.1);
+ for(const p of [[[53,309],[696,240],[1125,215]],[[688,236],[741,433],[945,794],[1176,823]],[[82,1702],[627,1645],[1166,1566]],[[548,902],[587,1362],[597,1637]],[[1176,270],[1191,680],[1191,990],[1150,1630]]])road(c,p,'#f6faff',18.1);
  fill(c,outline,'#c4d9cf');road(c,outline,'#97b5ad',2.5,true);
  c.save();line(c,outline);c.clip();
  const R=rng(637);
@@ -95,7 +96,7 @@ export class AtlasMap {
  constructor(s,game){
    this.image=renderBase(s);
    this.g=game;this.cx=middleX;this.cz=middleZ;this.zoom=1;
-   this.filters='all';this.hover=null;this.selection=places[0];this.hovered=false;
+   this.filters='all';this.hover=null;this.selection=destinations[0];this.hovered=false;
    this.pins=[];this.last=0;this.dragging=null;
  }
  attach(el,onSelect) {
@@ -120,8 +121,8 @@ export class AtlasMap {
    if(p)this.onSelect(p);
    else{
     let r=el.getBoundingClientRect(),x=this.cx+(e.clientX-r.left-r.width/2)/this.pix,z=this.cz+(e.clientY-r.top-r.height/2)/this.pix;
-    const near=places.map(q=>[q,sq(q.x-x)+sq(q.z-z)]).sort((a,b)=>a[1]-b[1])[0];
-    if(near[1]<sq(65))this.onSelect(near[0]);
+    const near=destinations.map(q=>[q,sq(q.x-x)+sq(q.z-z)]).sort((a,b)=>a[1]-b[1])[0];
+    if(near[1]<sq(min(65,20/this.pix)))this.onSelect(near[0]);
    }
   };
   el.onpointercancel=()=>this.dragging=null;
@@ -167,7 +168,8 @@ export class AtlasMap {
    this.pins=[];
    const selected=this.selection;
    c.textAlign='left';c.textBaseline='middle';
-   const occupied=[],prio=[selected,...places.filter(t=>t!==selected)];
+   const occupied=[],prio=selected.teleport?[selected,...destinations.filter(t=>t!==selected)]:destinations;
+   const points=prio.map(t=>screen(t.x,t.z));
    const drawMarker=[];
    for(const loc of prio){
     if(!loc)continue;
@@ -188,11 +190,11 @@ export class AtlasMap {
      for(const [dx,dz] of options){
        const l=x+dx-tw/2,t=z+dz-th/2;
        if(l<2||l+tw>width-3||t<1||t+th>height-3)continue;
+       if(points.some(([u,v])=>u>l-7&&u<l+tw+7&&v>t-7&&v<t+th+7))continue;
        if(!hot&&!accent&&occupied.some(r=>r.x0<l+tw+2&&r.x1>l-2&&r.y0<t+th+2&&r.y1>t-2))continue;
        rect={x0:l,x1:l+tw,y0:t,y1:t+th,loc};occupied.push(rect);this.pins.push(rect);break;
      }
     }
-    if(!rect&&!loc.stamp&&!hot&&!accent&&this.zoom<1.23)continue;
     this.pins.push({x0:x-size-6,x1:x+size+6,y0:z-size-6,y1:z+size+6,loc});
     drawMarker.unshift(()=>{
      if(accent)circle(c,x,z,16,'#ba522733');
@@ -219,6 +221,11 @@ export class AtlasMap {
     }
    }
    for(const draw of drawMarker)draw();
+   // A journal-only destination is a route endpoint, never a clickable pin.
+   if(!selected.teleport){
+    c.save();c.translate(...screen(selected.x,selected.z));c.rotate(Math.PI/4);
+    c.fillStyle='#fff';c.fillRect(-6,-6,12,12);c.fillStyle='#c56238';c.fillRect(-4,-4,8,8);c.restore();
+   }
    if(this.g.started)player(c,...screen(p.x,p.z),p.yaw,1.01);
    c.save();c.translate(35,36);c.fillStyle='#284d74';c.textAlign='center';c.font='bold 13px Georgia';c.fillText('N',0,-12);
    fill(c,[[0,-2],[-6,20],[0,15]],'#284d74');fill(c,[[0,-2],[6,20],[0,15]],'#7797ac');c.restore();
@@ -239,7 +246,7 @@ export class AtlasMap {
    c.save();c.scale(dim/144,dim/144);c.lineJoin='round';c.lineCap='round';
    const small=(u,v)=>[(u-x)*scale*144/dim+72,(v-z)*scale*144/dim+72];
    this.path(c,small,true);
-   for(const q of places){
+   for(const q of destinations){
      const [u,v]=small(q.x,q.z);
      if(sq(u-72)+sq(v-72)>4720)continue;
      circle(c,u,v,4.68,'#fffff3');circle(c,u,v,3.33,q===g.target?'#cd5e37':g.profile.stamps[q.id]?'#386f9a':'#537088');

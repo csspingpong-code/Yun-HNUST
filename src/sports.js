@@ -121,13 +121,16 @@ function grandstand(b,s,a,width,large=true){
     b.box(x,1.684,.049,4.03,.098,.147,0x8d998f,M.GRANITE);
    }
  });
- const ribs=large?10:8,span=width/ribs,H=backH+4.2;
+ plot(b,s,0,-depth/2,width+1.58,depth+6.48,'stadium');
+ // The third track has an open stand. Only the first has a suspended roof.
+ if(!large)return;
+ const ribs=10,span=width/ribs,H=backH+4.2;
  const roofPoint=(i,t,v)=>{
   const x=lerp(-width/2,width/2,(i+t)/ribs);
   return [x,H+sin(t*PI)*(1.218+.66*v)+v*v*1.685+.223*sin(PI*v),lerp(rear-.96,4.74,v)];
  };
  for(let i=0;i<=ribs;i++){
-  const x=width*(i/ribs-.5),mast=large?H+7.428:H+4.481;
+  const x=width*(i/ribs-.5),mast=H+7.428;
   // Twin lattice masts visible in the photographs behind the membrane roof.
   for(let q of [-1,1]){
     b.post(x,backH,rear+q*.283,.09,mast-backH-.096,white,M.METAL,8,.061);
@@ -177,14 +180,10 @@ function grandstand(b,s,a,width,large=true){
  const signY=backH+2.962,signZ=rear+3.867;
  b.box(0,signY,signZ,width*.425,1.49,.155,0x15519c,M.WALL);
  for(const q of [-1,0,1])b.post(q*span,signY+.71,signZ,.049,1.118,white,M.METAL,7);
- if(large){
-
-   b.box(0,signY,signZ+.08,3.16,3.16,.15,0x15519c,M.WALL);
-   b.sign(0,signY,signZ+.172,3,3,emblem(a),0xffffff,M.SCREEN);
- }else label(b,a,'湖 南 科 技 大 学',0,signY,signZ+.086,width*.267,1.206,{face:'STXingkai,KaiTi,serif',color:0xfffcf2,bright:true,pixels:108});
+ b.box(0,signY,signZ+.08,3.16,3.16,.15,0x15519c,M.WALL);
+ b.sign(0,signY,signZ+.172,3,3,emblem(a),0xffffff,M.SCREEN);
  b.box(0,signY-.79,signZ,width*.431,.105,.17,white,M.METAL);
  s.obstacle(...b.world(0,signZ),width*.43,.16,b.frame.yaw,base+signY+.76,base+signY-.856,'banner');
- plot(b,s,0,-depth/2,width+1.58,depth+6.48,'stadium');
 }
 
 
@@ -327,14 +326,14 @@ export function sports(b,s,a){
   const t=tracks[i];b.at(t.x,t.base||0,t.z,0,()=>field(b,s,a,t,i));
  }
  trackTerraces(b,s);
- pondPerimeter(b,s);
+ westPerimeter(b,s);
  courts(b,s,391,425,1,3);courts(b,s,264,775,5,1);courts(b,s,780,1162,2,2);
  courts(b,s,972,1488,2,2);courts(b,s,965.39,1033.75,2,2);
 }
 
 
-// Keep the separate railing along the pond west of the sunken track.
-function pondPerimeter(b,s){
+// The green fence separates the west lawn from the track.
+function westPerimeter(b,s){
  const green=0x194c4e,cream=0xe0dccd,blue=0x275964;
  function section(u,v){
    const heading=atan2(v[0]-u[0],v[1]-u[1]),d=hypot(v[0]-u[0],v[1]-u[1]);

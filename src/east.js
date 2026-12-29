@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {eastPavilion} from './gates.js';
+import {arrival} from './arrival.js';
 import {M} from './geo.js';
-import {PI,TAU,sin,cos,atan2,clamp,lerp,min,max,hypot,dist,ceil,floor,tint,rng} from './math.js';
+import {PI,clamp} from './math.js';
 import {deck,anchor,plot,solid} from './space.js';
-import {stair,plaza,label,wallRail,planter,lamp,brass,edge,stone} from './craft.js';
+import {stair,plaza,label,lamp,edge} from './craft.js';
 
 function letters() {
  const block=pts=>new T.Shape(pts.map(([x,y])=>new T.Vector2(x,y)));
@@ -72,7 +73,7 @@ export function eastGate(b,s,atlas){
   plaza(b,s,0,-16.05,5.6,24.81,0xcbc0aa,M.TILE,.078);
   plaza(b,s,0,-26.4,58.5,4.53,0xc8c2ad,M.TILE,.081,false);
   for(let j of [-1,1]){
-    for(let i of [12,35,58,78])lamp(b,s,j*23.35,.055,i,0);
+    if(j<0)for(let i of [12,35,58,78])lamp(b,s,j*23.35,.055,i,0);
     for(let i of [19,44,67]) {
       const [x,z]=b.world(j*19.93,i);
       s.benches.push({x,z,yaw:j<0?0:PI,y:.08});
@@ -86,19 +87,7 @@ export function eastGate(b,s,atlas){
     label(b,atlas,'H N U S T',0,.53,.084,.57,.09,{color:0xffe7b9,pixels:40,face:'Georgia'});
   });
  });
+ arrival(b,s,atlas);
  eastPavilion(b,s,atlas);
- // Gate piers, narrow turnstiles, security kiosk and timber battens.
- b.at(1145,0,822,PI*.5,()=>{
-  plaza(b,s,0,0,42,17,0xcac8b8,M.TILE,.065);
-  for(const side of [-1,1]){
-   solid(b,s,side*24.2,2.48,0,1.35,4.96,1.7,0x9b7b60,M.GRANITE,'pier');
-   b.box(side*24.2,5,0,1.87,.185,2.12,0xe0dcce,M.GRANITE);
-   for(let i=0;i<4;i++)solid(b,s,side*(11.12+1.32*i),.54,-.44,.135,1.08,.136,0x85755a,M.METAL,'turnstile');
-  }
-  solid(b,s,.38,1.53,-.8,4.42,3.02,3.74,0xa9a599,M.WALL,'kiosk');
-  b.box(.38,1.86,-.8,4.48,1.29,3.83,0x426a7e,M.WINDOW);
-  b.box(.38,3.22,-.81,5.88,.39,4.65,0xbdb4a5,M.METAL);
-  label(b,atlas,'湖南科技大学',.38,2.77,1.081,3.66,.52,{color:0x542524});
- });
 }
 

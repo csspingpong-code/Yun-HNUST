@@ -1,4 +1,5 @@
 import {M} from './geo.js';
+import {foreignHall} from './levels.js';
 import {PI,abs,cos,sin,tint} from './math.js';
 import {solid,plot,deck,anchor} from './space.js';
 import {stair,plaza,label,planter,iron} from './craft.js';
@@ -6,6 +7,7 @@ import {shell,glass,markBuilding,doubleDoors,platform,spaceFrame,parkRow,cycad,w
 import {condenser} from './yifu.js';
 import {addTree} from './flora.js';
 import {bench} from './street.js';
+import {fifthCourt} from './fifth.js';
 
 const tile=0xcbd2d3,alloy=0xaeb2ac;
 function inscription(b,a,name,x,y,z,w,h,col){
@@ -18,28 +20,8 @@ function inscription(b,a,name,x,y,z,w,h,col){
 // A taller rear range and two connectors leave the central court open.
 export function fifthHall(b,s,a){
  b.at(969.9,0,976.45,0,()=>{
-  const w=38.54,front=9.22;
-  markBuilding(b,s,'第五教学楼',0,0,w,18.45,16.85);
-  shell(b,s,0,-6.56,w,6.87,16.83,tile,M.CERAMIC);
-  shell(b,s,0,6.08,w,6.28,10.88,tile,M.CERAMIC);
-  for(const q of [-1,1]){
-    shell(b,s,q*16.71,-.09,5.12,6.13,13.32,white,M.CERAMIC);
-    b.at(0,0,0,q===1?PI:0,()=>{
-      const top=q===1?5:2;
-      for(let i=0;i<top;i++){
-        const y=15.21-i*3.27,z=q===1?10.02:-3.088;
-        glass(b,0,y,z,w-1.37,1.964,34,0x394d55);
-        for(let j=-4;j<=4;j++)b.box(j*4.01,y,z+.087,.526,2.52,.143,tile,M.CERAMIC);
-        b.box(0,y-1.397,z+.098,w,.221,.224,white,M.WALL);
-      }
-    });
-    b.at(q*w/2,0,0,q*PI/2,()=>{
-      for(let k=-1;k<=1;k++){
-        const z=-.22+6.37*k*q;
-        for(let j=0;j<4-k;j++)glass(b,z,1.98+3.27*j,.061,4.56,1.952,4);
-      }
-    });
-  }
+  const front=9.22;
+  fifthCourt(b,s,a);
   // Peach stone portal on the west side, paired fan units to its right.
   b.at(-9.67,0,front,0,()=>{
    const pink=0xe7b499,plinth=0x423b39;
@@ -68,17 +50,17 @@ export function fifthHall(b,s,a){
    });
    for(const q of [-1,1])s.light(...b.local(3.27*q,3.996,2.61),.79,0xffd69c,7.64);
   });
-  b.at(9.447,0,front,0,()=>{
+  b.at(8.365,0,front,0,()=>{
     for(let i=0;i<3;i++){
       const y=2.036+i*3.38;
-      b.face(0,y+1.243,.038,19.51,.289,0xf3f2e8,M.CERAMIC);
-      for(let j=0;j<6;j++)glass(b,(j-2.5)*3.128,y,.057,2.785,1.982,4,0x41505a,alloy);
+      b.face(0,y+1.243,.038,17.206,.289,0xf3f2e8,M.CERAMIC);
+      for(let j=0;j<6;j++)glass(b,(j-2.5)*2.789,y,.057,2.471,1.982,4,0x41505a,alloy);
       for(let j=-1;j<=1;j+=2){
-        for(let q of [-1,1])b.detail(()=>condenser(b,a,j*6.254+q*.477,y+.53,.084,true));
+        for(let q of [-1,1])b.detail(()=>condenser(b,a,j*5.578+q*.477,y+.53,.084,true));
       }
     }
-    b.box(0,.264,.072,19.39,.535,.22,0x918882,M.GRANITE);
-    for(const k of [-1,1])b.post(k*4.756,.11,.214,.054,10.69,alloy,M.METAL,7);
+    b.box(0,.264,.072,17.179,.535,.22,0x918882,M.GRANITE);
+    for(const k of [-1,1])b.post(k*4.188,.11,.214,.054,10.69,alloy,M.METAL,7);
   });
   // Park in rows on either side of the sightline to the doors.
   plaza(b,s,0,17.73,38.89,16.99,0x87817b,M.ROAD,.097,false);
@@ -154,7 +136,7 @@ function solarLamp(b,s,a,x,z){
 
 export function foreignLanguages(b,s,a){
  const w=41.06;
- b.at(350.13,0,469.21,0,()=>{
+ b.at(foreignHall.x,0,foreignHall.z,0,()=>{
    markBuilding(b,s,'外语楼',0,0,w,14.1,21.3);
    const sea=0xabb7b2,trim=0xe6e1d6,sand=0xf1cb80,gold=0x93723b;
    shell(b,s,0,-.823,w,12.648,21.3,sea);
@@ -236,6 +218,6 @@ export function foreignLanguages(b,s,a){
    }
    b.at(0,0,17.302,0,()=>plaza(b,s,0,2.122,8.644,4.252,0xb7aa98,M.CONCRETE,.118,false));
  });
- solarLamp(b,s,a,364.918,488.183);
- solarLamp(b,s,a,335.86,487.768);
+ solarLamp(b,s,a,foreignHall.x+14.788,foreignHall.z+18.973);
+ solarLamp(b,s,a,foreignHall.x-14.27,foreignHall.z+18.558);
 }

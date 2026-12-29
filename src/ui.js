@@ -4,7 +4,7 @@ import {Hud} from './hud.js';
 import {Album} from './album.js';
 import {hasSeenRelease,markReleaseSeen} from './releases.js';
 import {icon,btn,keyCap,weatherIcon,$,safe} from './icons.js';
-import {places,byID,nearSpot,titleShots} from './places.js';
+import {destinations,byID,nearSpot,titleShots} from './places.js';
 import {TIMES} from './sky.js';
 import {clamp,hypot,min,max,abs} from './math.js';
 
@@ -127,7 +127,7 @@ export class Interface{
     case 'map':{
       const {x,z}=g.p;
       this.filter='全部';
-      this.atlas.selection=arg||g.target||nearSpot(x,z)||this.atlas.selection||places[0];
+      this.atlas.selection=arg||g.target||nearSpot(x,z,destinations)||(this.atlas.selection?.teleport?this.atlas.selection:destinations[0]);
       html=panels.mapPanel(g,this.filter);break;
     }
     case 'journal':
@@ -232,23 +232,33 @@ export class Interface{
    case 'plus':case 'minus':atlas.magnify(act==='plus'?1.38:1/1.38);break;
    case 'center':atlas.focus(p.x,p.z);break;
    case 'overview':atlas.attach($('atlas'),q=>this.select(q,true));break;
-   case 'pin':this.select(byID(k),false,true);break;
+   case 'pin':{
+     const loc=byID(k);
+     if(loc?.teleport)this.select(loc,false,true);
+     break;
+   }
    case 'filter':{
      this.filter=k;activate(document.querySelector('.mapTabs'),code);
      $('placeList').innerHTML=panels.listFor(g,k);$('placeList').scrollTop=0;
-     const loc=(k==='全部'||atlas.selection.area===k)?atlas.selection:places.find(q=>q.area===k);
+     const matches=q=>k==='全部'||q.area===k;
+     const loc=atlas.selection.teleport&&matches(atlas.selection)?atlas.selection:destinations.find(matches);
      this.select(loc,false,true);break;
    }
    case 'travel':
+     if(!atlas.selection.teleport)break;
      if(!g.started)this.start(atlas.selection);
      else{
        g.hidden=false;g.travel(atlas.selection);
        g.camera(.01);this.resume();g.notice(atlas.selection.name,atlas.selection.hint,4.38);
      }break;
-   case 'route':
+   case 'route':{
+     const playing=g.started;
+     if(!playing)this.start();
      g.hidden=false;g.target=g.target===atlas.selection?null:atlas.selection;g.route.update(p,g.target,.1);
      g.notice(g.target?'前往 · '+g.target.name:'已取消引导',g.target?'跟随小地图中的橙色路线':'');
-     this.resume();break;
+     if(playing)this.resume();
+     break;
+   }
    case 'toggle':{
      const v=!g.settings[k];g.setOption(k,v);
      document.querySelector('[data-act="'+code+'"]').setAttribute('aria-checked',String(v));

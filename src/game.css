@@ -6,7 +6,7 @@
  --brush:"STXingkai","华文行楷","KaiTi","楷体","Kaiti SC",var(--serif);
  --sans:"Microsoft YaHei UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
  --pad:clamp(22px,4vw,88px);--foot:clamp(19px,5.1vh,72px);
- --scenery:url("/*SCENERY*/");
+ --east-gate:url("/*EAST_GATE*/");
  --glass:linear-gradient(135deg,#f8fcffdb,#e6f1fcc4 66%,#ecf6ffd4);
  --frost:blur(26px) saturate(125%);--rim:inset 0 1px 0 #ffffff94,inset 0 -1px 0 #ffffff30;
 }
@@ -25,15 +25,15 @@ a{color:inherit}
 #game{display:block;outline:none;touch-action:none;cursor:grab}
 #game:active{cursor:grabbing!important}
 
-/* The sky and shoreline belong to the loading screen, not the 3D world. */
+/* Share the vector East Gate scene with the release card. */
 #loader{z-index:100;background:radial-gradient(ellipse at 46% 36%,#fbfdff,transparent 55%),linear-gradient(155deg,#c1dbf4,#e3effa 45%,#c2dbed);display:grid;place-items:center;transition:opacity .56s}
-#loader:before{content:'';position:absolute;inset:0;background:var(--scenery) 50% 98% / 100% auto no-repeat;mask-image:linear-gradient(0deg,#000 38%,transparent 60%)}
-.loadText{position:relative;color:var(--ink);text-align:center;width:96vw;margin-bottom:min(13vw,19vh)}
+#loader:before{content:'';position:absolute;inset:0;background:var(--east-gate) right bottom / auto min(58vh,68vw) no-repeat}
+.loadText{position:relative;color:var(--ink);text-align:center;width:96vw;margin-bottom:34vh}
 .loadText b{display:block;white-space:nowrap;font:400 min(15.5vw,14vh,112px)/1.24 var(--brush);letter-spacing:.045em;padding-left:.045em;text-shadow:0 3px 1px #ffffff96}
 .loadText small{display:block;font-size:clamp(12px,1vw,16px);letter-spacing:.142em;line-height:2;color:var(--blue)}
 .loadText .failure{font-size:14px;letter-spacing:.035em;white-space:pre-line;max-width:min(35em,88vw);margin:auto;overflow-wrap:anywhere}
 .loadTrack{width:min(73vw,clamp(215px,23vw,365px));height:4px;background:#55789a20;margin:clamp(16px,3.1vh,37px) auto 15px;border-radius:5px;overflow:hidden}
-#fill{height:100%;width:3%;display:block;background:linear-gradient(90deg,#496f95,#82accc);transition:width .35s ease;border-radius:inherit}
+#fill{height:100%;display:block;background:linear-gradient(90deg,#496f95,#82accc);transform:scaleX(.03);transform-origin:left;transition:transform .18s ease-out;border-radius:inherit}
 #curtain{z-index:8;background:#172f47;opacity:0;pointer-events:none}
 .circle,.historyBtn{background:var(--veil);border:1px solid #ffffff73;backdrop-filter:blur(16px) saturate(125%);box-shadow:inset 0 1px 0 #ffffff24,0 3px 13px #0c284115;color:white;height:43px;flex-shrink:0}
 .circle{width:43px;border-radius:50%}
@@ -480,7 +480,12 @@ kbd{font:500 12.1px/1 var(--sans);letter-spacing:.012em;display:inline-flex;alig
  .start{height:clamp(44px,6.75vh,63px)}
  .brand{width:clamp(138px,30vw,214px)}
  .altActions button{font-size:13px}
- #loader:before{background-size:170% auto;background-position:88% bottom}
+ #loader:before{background-position:73% bottom}
+ .loadText{margin-bottom:min(30vh,38vw)}
+}
+@media(max-height:440px){
+ .loadTrack{margin:2.5vh auto 1.6vh}
+ .loadText small{line-height:1.4}
 }
 @keyframes appearCenter{from{opacity:0;transform:translate(-50%,-47%)}to{opacity:1;transform:translate(-50%,-50%)}}
 @media(max-width:660px){
@@ -603,7 +608,7 @@ kbd{font:500 12.1px/1 var(--sans);letter-spacing:.012em;display:inline-flex;alig
 #overlays[data-mode=updates]{background:linear-gradient(115deg,#102c5075,#19395b40);backdrop-filter:blur(6px)}
 .panel.updatesPanel{width:min(568px,92vw);max-height:91vh;max-height:91dvh;border-radius:28px;background:linear-gradient(128deg,#f8fcffea,#e9f3ffe0 66%,#d9ebfbdf)}
 .updateBanner{position:relative;isolation:isolate;flex:none;display:flex;align-items:center;min-height:156px;background:linear-gradient(150deg,#f4fbff91,#cfe4ff94 65%,#bfd6eb69)}
-.releaseArt{position:absolute;inset:0;z-index:-1;background:url("/*EAST_GATE*/") right bottom / auto 100% no-repeat;mask-image:linear-gradient(90deg,transparent 31%,#000 53%)}
+.releaseArt{position:absolute;inset:0;z-index:-1;background:var(--east-gate) right bottom / auto 100% no-repeat;mask-image:linear-gradient(90deg,transparent 31%,#000 53%)}
 .releaseNotice{position:absolute;top:25px;right:65px;font-size:12px;line-height:16px;letter-spacing:.12em;color:#2e5472;font-weight:500}
 .updateIntro{padding:24px 34px;color:var(--ink)}
 .updateBrand{font:400 21px/1.2 var(--brush);letter-spacing:.065em;color:var(--blue)}
@@ -617,6 +622,9 @@ kbd{font:500 12.1px/1 var(--sans);letter-spacing:.012em;display:inline-flex;alig
 .releaseNote p{font-size:15px;line-height:1.86;color:#34516b;text-wrap:balance}
 .releaseNote p:first-child{font-weight:600;font-size:18px;letter-spacing:.04em;color:var(--ink)}
 .releaseNote p+p{margin-top:9px}
+.changes{list-style:decimal-leading-zero inside;margin:0;padding:0;color:var(--ink);font-size:16px;line-height:1.95;letter-spacing:.04em}
+.changes li::marker{font:normal 400 16px SimSun,"宋体","Songti SC","Noto Serif CJK SC",serif;font-variant-numeric:tabular-nums;color:var(--blue)}
+.changes+.signature{padding-top:12px;margin-top:14px;border-top:1px solid var(--hair)}
 .signature{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;margin-top:19px;line-height:1.75;font-size:13px;color:var(--soft)}
 .signature b{font:italic 600 17px/1.6 Georgia,serif;letter-spacing:.02em;color:var(--blue)}
 .signature .repository{flex:0 0 100%;min-width:0;overflow-wrap:anywhere}
@@ -644,6 +652,7 @@ kbd{font:500 12.1px/1 var(--sans);letter-spacing:.012em;display:inline-flex;alig
  .releaseNote p{font-size:14px;line-height:1.73}
  .releaseNote p:first-child{font-size:16px}
  .signature{margin-top:12px}
+ .changes{font-size:15px;line-height:1.8}
  .updatesPanel>footer{padding:11px 17px;min-height:65px}
  .updatesPanel footer button{min-width:86px;padding:0 13px;gap:6px}
 }
@@ -663,6 +672,8 @@ kbd{font:500 12.1px/1 var(--sans);letter-spacing:.012em;display:inline-flex;alig
  .releaseNote{padding:11px 0}
  .releaseNote p,.releaseNote p:first-child{font-size:13px;line-height:1.6}
  .releaseNote p+p,.signature{margin-top:5px}
+ .changes{font-size:14px;line-height:1.65}
+ .changes+.signature{padding-top:7px;margin-top:6px}
  .updatesPanel>footer{min-height:54px;padding:6px 23px}
  .updatesPanel>footer .solid{min-height:35px}
 }
