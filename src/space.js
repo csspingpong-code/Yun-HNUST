@@ -1,5 +1,5 @@
 import {Grid,oriented,putRect,rectPoly,inRect,inside,toLocal,cos,sin,atan2,abs,min,max,floor,ceil,sqrt,hypot,clamp,dist,lerp,sq,segmentD2,lineDistance} from './math.js';
-import {outline,insideCampus,ground,lakeAt,byRoad} from './plan.js';
+import {outline,insideCampus,lakeAt,byRoad,baseLevel,lakeBed} from './plan.js';
 
 // World collision data has the same local frames as the render geometry.
 // Concave buildings are several volumes so arcades, courtyards and halls stay open.
@@ -47,9 +47,8 @@ export class Space {
   const l=dist(a,b);
   return this.deck((a[0]+b[0])/2,(a[1]+b[1])/2,w,l+.32,atan2(b[0]-a[0],b[1]-a[1]),y,kind,true);
  }
- floorAt(x,z,feet=0) {
-  const lake=lakeAt(x,z);
-  let y=lake?-10:ground(x,z),kind='',bridge=false,deck=false;
+ floorAt(x,z,feet=0,level=baseLevel(x,z)) {
+  let y=level,kind='',bridge=false,deck=false;
   for(const o of this.surfaces.get(x,z)){
    if(!inRect(o,x,z,.04)||o.edge&&!inside(x,z,o.edge))continue;
    const lx=x-o.x,lz=z-o.z;
@@ -61,7 +60,7 @@ export class Space {
    if(o.bridge)bridge=true;
   }
   if(!kind){const r=byRoad(x,z);kind=r?r.style==='road'?'stone':'path':'grass';if(r)y+=.07}
-  return {y,kind,bridge,water:!!lake&&!bridge,deck};
+  return {y,kind,bridge,water:level===lakeBed&&!bridge,deck};
  }
  nearbyBoundary(x,z,margin=3){
    if(insideCampus(x,z))return false;
@@ -107,7 +106,7 @@ export class Space {
  }
  move(p,dx,dz,r=.33,h=1.68) {
   const count=ceil(max(abs(dx),abs(dz))/.22)||1;
-  let blocked='';
+  let blocked='',onFloor=p.grounded;
   for(let i=0;i<count;i++){
    const px=p.x,pz=p.z;let x=px+dx/count,z=pz+dz/count;
    for(let j=0;j<3;j++){
@@ -115,16 +114,21 @@ export class Space {
      if(!q)break;
      x=q.x;z=q.z;
    }
+   // Carry the supporting height between substeps. At low frame rates a
+   // sprint can cross several risers in one tick on an upper-level stair.
+   let feet=p.y,drop=false;
    const test=(u,v)=>{
     if(this.nearbyBoundary(u,v,2.9)){blocked='edge';return false}
     const f=this.floorAt(u,v,p.y);
     if(f.water){blocked='water';return false}
     if(f.y>p.y+.48&&f.y>this.floorAt(px,pz,p.y).y+.48)return false;
+    drop=f.y<p.y-.48;
+    feet=onFloor&&!drop&&f.y<=p.y+.48?f.y:p.y;
     return true;
    };
    // A correction by the last wall can move the capsule back into an earlier
    // one at an inside corner. Validate the settled pose before committing it.
-   const fits=(u,v)=>test(u,v)&&!this.resolve(u,v,p.y,r-.00001,h,true,true);
+   const fits=(u,v)=>test(u,v)&&!this.resolve(u,v,feet,r-.00001,h,true,true);
    if(!fits(x,z)){
      const nx=px+dx/count,nz=pz+dz/count;
      if(abs(nx-px)>1e-7&&fits(nx,pz)){x=nx;z=pz}
@@ -132,6 +136,8 @@ export class Space {
      else break;
    }
    p.x=x;p.z=z;
+   if(drop)onFloor=false;
+   p.y=feet;
   }
   return blocked;
  }

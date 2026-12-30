@@ -16,10 +16,13 @@ for(const file of files) {
  const [name,ext]=file.split('.');
  table[name]='data:'+types[ext]+';base64,'+fs.readFileSync('assets/'+file).toString('base64');
 }
-const built=await build({
- entryPoints:['src/main.js'],bundle:true,write:false,platform:'browser',target:'chrome105',format:'iife',
- minify:!dev,charset:'utf8',legalComments:'inline',define:{__DEV__:JSON.stringify(dev)}
+const bundle=(entry,define={},alias={})=>build({
+ entryPoints:[entry],bundle:true,write:false,platform:'browser',target:'chrome105',format:'iife',
+ minify:!dev,charset:'utf8',legalComments:'inline',define:{__DEV__:JSON.stringify(dev),...define},alias
 });
+// The terrain job only needs CPU geometry routines, never WebGL.
+const terrain=await bundle('src/terrain-worker.js',{}, {three:'three/src/Three.Core.js'});
+const built=await bundle('src/main.js',{'globalThis.TERRAIN_JOB':JSON.stringify(terrain.outputFiles[0].text)});
 const source=built.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const favicon=table.emblem;
 if(!favicon||!table.hnust)throw Error('缺少校徽或校名图形');

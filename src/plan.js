@@ -4,7 +4,7 @@ import {roundPath,offsetLine,ellipse,measure,bounds,inside,smooth,noise,cos,sin,
 // The pixel landmarks are traced in the user-provided north-up 2017 index. The
 // newer university bird's-eye plan supplies the new east lawn and building wings.
 export const outline=[
- [43,631],[141,600],[199,579],[289,537],[179,329],[292,308],[425,331],[558,329],[594,348],[646,445],
+ [43,631],[141,600],[199,579],[289,537],[266,518],[179,329],[292,308],[425,331],[558,329],[594,348],[646,445],
  [752,447],[842,615],[891,711],[933,773],[1007,789],[1166,796],[1181,796],[1181,849],[1166,849],[1099,974],[1067,1102],
  [1029,1190],[1025,1245],[1066,1259],[1070,1330],[1015,1357],[1002,1415],[1050,1430],[1078,1517],
  [1022,1567],[959,1599],[780,1617],[783,1560],[646,1564],[714,1431],[736,1372],[740,1311],[678,1297],
@@ -13,9 +13,31 @@ export const outline=[
 ];
 export const waterY=-.74;
 export const square={x:447,z:690,yaw:-.46,h:3.24,top:1,run:4.25,landing:3.8};
+// Reuse the same ray test as inside(), but visit only the shoreline
+// segments that can cross this four-metre strip. The outline never moves.
+function shoreline(edge){
+ const rows=new Map();
+ for(let i=0,j=edge.length-1;i<edge.length;j=i++){
+   const a=edge[i],b=edge[j];
+   for(let k=Math.floor(min(a[1],b[1])/4);k<=Math.floor(max(a[1],b[1])/4);k++){
+     if(!rows.has(k))rows.set(k,[]);
+     rows.get(k).push(a,b);
+   }
+ }
+ return (x,z)=>{
+   const row=rows.get(Math.floor(z/4));
+   if(!row)return false;
+   let odd=false;
+   for(let i=0;i<row.length;i+=2){
+     const a=row[i],b=row[i+1];
+     if((a[1]>z)!=(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])odd=!odd;
+   }
+   return odd;
+ };
+}
 const lake=(name,pts,it=3,isles=[],bank=0)=>{
  const edge=roundPath(pts,it,true);
- return {name,edge,isles,bank,level:bank+waterY,curve:measure(edge,true),...bounds(edge)};
+ return {name,edge,isles,bank,level:bank+waterY,curve:measure(edge,true),contains:shoreline(edge),...bounds(edge)};
 };
 export const mingLake=lake('明湖',[[447,642],[471,626],[503,621],[533,593],[545,587],[562,607],[557,639],[538,664],[512,682],[467,671],[441,657]],3,
  [roundPath([[474,646],[485,637],[507,633],[516,640],[524,652],[506,657],[483,657],[471,653]],3,true)],-square.h);
@@ -32,11 +54,15 @@ export const lakes=[
 export function lakeAt(x,z) {
  for(const p of lakes){
   if(x<p.x0||x>p.x1||z<p.z0||z>p.z1)continue;
-  if(inside(x,z,p.edge)&&!p.isles.some(e=>inside(x,z,e)))return p;
+  if(p.contains(x,z)&&!p.isles.some(e=>inside(x,z,e)))return p;
  }
  return null;
 }
 export const insideCampus=(x,z)=>inside(x,z,outline);
+
+// Water has no walkable ground. Bridges can still supply a deck above it.
+export const lakeBed=-10;
+export const baseLevel=(x,z)=>lakeAt(x,z)?lakeBed:ground(x,z);
 
 // Paved splines are shared by the scene, walkers, lights, the bicycle routes
 // and the in-game map. Width excludes the tiled footways.
@@ -67,9 +93,12 @@ const foot=(p,w=2.6,it=2,closed=false)=>route('',w,0,p,it,'trail',closed);
 
 // Main north–south spine and east gate arrival.
 export const eastDrive=main('桃园路',[[1176,807],[1116,805],[1012,800],[966,790],[896,787],[813,782],[776,777],[778,825],[783,885],[782,890.43]],9,2);
-export const middleDrive=main('月湖路',[[310,805],[425,805],[512,830],[605,869],[659,911],[680,936],[708,993],[786,1010],[851,1000],[903,968],[962,940],[1004,914],[1014,869],[1008,800]],8.4,3);
-export const lideDrive=main('立德路',[[661,918],[684,921],[752,918],[773,888],[833,890],[856,920],[864,929]],8.4,2);
-main('湖东路',[[902,974],[908,981],[941,981],[942,999],[942,1071],[942,1207],[936,1260],[936,1355],[936,1477],[936,1595]],8.4,2);
+// End the arch before the lakeside junction. Both the sidewalk of
+// Yuehu Road and the lake trail cross the approach on level ground.
+export const moonEnds=[[864,929],[896.71,967.74]];
+export const middleDrive=main('月湖路',[[310,805],[425,805],[512,830],[605,869],[659,911],[680,936],[708,993],[786,1010],[851,1000],[894.42,978.97],[911.22,964.77],[962,940],[1004,914],[1014,869],[1008,800]],8.4,3);
+export const lideDrive=main('立德路',[[661,918],[684,921],[752,918],[773,888],[833,890],[856,920],moonEnds[0]],8.4,2);
+export const lakeDrive=main('湖东路',[moonEnds[1],[902,974],[908,981],[941,981],[942,999],[942,1071],[942,1207],[936,1260],[936,1355],[936,1477],[936,1595]],8.4,2);
 main('湖西路',[[803,1004],[811,1113],[814,1243],[822,1312],[871,1334],[870,1452],[870,1541],[870,1599]],8.3,2);
 main('南门大道',[[770,1584],[852,1583],[898,1583],[951,1580],[1026,1560]],8,1);
 main('图书馆北路',[[725,1308],[813,1310],[870,1329],[939,1329],[1030,1325]],6.6,1);
@@ -126,7 +155,10 @@ lane([[740,622],[813,622]],4.4);
 lane([[773,684],[849,687]],4.6);
 
 // Lake promenades and garden trails. Bridges are separate walkable structures.
-foot([[720,928],[746,930],[783,944],[832,953],[875,930],[920,907],[949,883],[922,850],[888,836],[862,850],[843,867],[823,851],[826,824],[859,794],[888,795],[930,813],[968,820],[998,839],[1010,880],[996,914],[932,952],[856,995],[792,1001],[746,987],[701,965],[704,936]],3.05,3,true);
+export const moonWalk=foot([[720,928],[746,930],[783,944],[832,953],
+ [856.96,939.26],[855.58,931.35],[868.29,920.64],[877.05,927.4],[920,907],
+ [949,883],[922,850],[888,836],[862,850],[843,867],[823,851],[826,824],[859,794],[888,795],[930,813],[968,820],[998,839],[1010,880],[996,914],
+ [932,952],[907.54,961.96],[890.55,975.95],[856,995],[792,1001],[746,987],[701,965],[704,936]],3.05,3,true);
 foot([[837,894],[882,891],[920,869],[937,874]],3.4);
 foot([[873,926],[884,900],[864,861]],2.9);
 foot([[880,894],[844,884],[807,884],[789,878]],2.4);
@@ -238,8 +270,8 @@ function shoreIndex({edge},width){
 }
 const bankWidth=13.6,bankEdges=shoreIndex(mingLake,bankWidth),pondEdges=shoreIndex(libraryPond,7.1);
 function pondGround(x,z){
- const {edge,bank}=libraryPond;
- if(inside(x,z,edge))return bank;
+ const {bank}=libraryPond;
+ if(libraryPond.contains(x,z))return bank;
  let d2=7.1*7.1;
  for(const {a,b} of pondEdges.get(x,z))d2=min(d2,segmentD2(x,z,a,b));
  // A flat terrace wraps the water. Taper the outer slope at the east road.
@@ -254,7 +286,7 @@ function pondGround(x,z){
 // headwall is excavated. The rendered bank and walking surface share this cut.
 function mingGround(x,z,base){
  const lake=mingLake;
- if(x>=lake.x0&&x<=lake.x1&&z>=lake.z0&&z<=lake.z1&&inside(x,z,lake.edge))return lake.bank; // Includes the island.
+ if(x>=lake.x0&&x<=lake.x1&&z>=lake.z0&&z<=lake.z1&&lake.contains(x,z))return lake.bank; // Includes the island.
  const {h,top,run,landing}=square;
  const dx=x-square.x,dz=z-square.z;
  const u=mc*dx-ms*dz,v=ms*dx+mc*dz;
@@ -290,8 +322,10 @@ const hills=[
  [612,589,38,31,6.5],[681,599,34,32,8.8],[711,579,19,40,4.2],[577,369,39,40,5.1],
  [735,705,34,39,8.8],[777,743,27,32,6.3],[863,872,23,19,3.3],[903,866,21,18,2.3],
  [772,1231,18,29,1.15],[990,1284,26,23,2.5],[710,1178,32,53,4.5],
- [664,1142,48,39,5.8],[817,1530,14,38,1.2],[289,535,29,29,1.3]
+ [664,1142,48,39,5.8],[817,1530,14,38,1.2],[289,535,29,20,1.3]
 ];
+const hillIndex=new Grid(48);
+for(const [u,v,a,b,h] of hills)hillIndex.put({u,v,a,b,h},u-a,v-b,u+a,v+b);
 // The raised avenue follows the actual curved centreline; the Biology Hall
 // court remains at street level. The east ramp meets the Zhixing crossing.
 export function avenueX(z){
@@ -342,7 +376,7 @@ export function ground(x,z){
    const bank=997.8-.065*(x-800)-.0027*sq(x-800);
    y=.79*smooth(793,808,x)*(1-smooth(831,848,x))*smooth(-5,-1.4,z-bank)*(1-smooth(1.4,3.3,z-bank));
  }
- for(const [u,v,a,b,h] of hills) {
+ for(const {u,v,a,b,h} of hillIndex.get(x,z)) {
   if(abs(x-u)>a||abs(z-v)>b)continue;
   const q=max(0,1-sq((x-u)/a)-sq((z-v)/b));
   y+=q*q*h;

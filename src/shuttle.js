@@ -321,10 +321,10 @@ export class Shuttle {
   this.speed=0;this.wait=0;this.spin=0;this.doorOpen=0;
   this.stops=stations.filter(x=>x.available).sort((a,b)=>a.at-b.at);
   this.station=null;this.next=null;
-  this.mesh=new T.Mesh(assets.hull,v.mat);v.scene.add(this.mesh);this.mesh.layers.enable(1);
+  this.mesh=new T.Mesh(assets.hull,v.mat);v.scene.add(this.mesh);this.mesh.layers.enable(2);
   const append=(g,c=v.mat)=>{
     const m=new T.Mesh(g,c);this.mesh.add(m);
-    if(c===v.mat)m.layers.enable(1);
+    if(c===v.mat)m.layers.enable(2);
     return m;
   };
   this.inside=append(assets.interior);

@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {lerp,min,max,floor,ceil,dist,offsetLine,noise,blend,segmentD2} from './math.js';
-import {avenueHeight,northDrive,lideDrive,eastDrive,orchardHeight,lakes,mingLake,mingWalk,libraryPond,pondWalk,roads,roadIndex,ground,groundFull,lakeAt,byRoad} from './plan.js';
-import {M,UP} from './geo.js';
-import {basins,jinxiCut} from './levels.js';
+import {avenueHeight,northDrive,lideDrive,eastDrive,orchardHeight,lakes,mingLake,mingWalk,libraryPond,pondWalk,roads,roadIndex,ground,groundFull,lakeAt,byRoad,baseLevel} from './plan.js';
+import {M,UP,Builder,BatchPool} from './geo.js';
+import {basins,jinxiCut,landY} from './levels.js';
 
 const grass=0x83a24a;
 // Terrain strips share corners, including their normals and world-space UVs.
@@ -40,7 +40,7 @@ function landBase(b){
  const holes=lakes.map(l=>(l===mingLake?rim:l===libraryPond?pondRim:l.edge).map(v=>new T.Vector2(...v)));
  for(const {edge} of basins)holes.push(edge.map(v=>new T.Vector2(...v)));
  const faces=T.ShapeUtils.triangulateShape(corners,holes),p=[...corners,...holes.flat()];
- const pts=p.map(v=>[v.x,-.015,v.y]);
+ const pts=p.map(v=>[v.x,landY,v.y]);
  // A triangle spanning the campus must not expand a block of nearby
  // buildings to kilometre-scale bounds. The level plane casts no shadow.
  b.detail(()=>{
@@ -133,7 +133,7 @@ function terrain(b) {
   }
  },3);
 }
-function banks(b,s) {
+function banks(b) {
  for(const lake of lakes) {
   const y=lake.bank;
   for(const edge of [lake.edge,...lake.isles]){
@@ -252,7 +252,7 @@ function corner(b,r,points){
    b.tri(...face,0xc1baad,M.TILE,face.flatMap(p=>[p[0],-p[2]]),UP);
  }
 }
-function roadsMesh(b,s){
+function roadsMesh(b){
  for(const r of roads) {
   const {width:w,walk,p,c,style,id,access}=r,half=w/2;
   if(style==='trail'){pathsMesh(b,r);continue}
@@ -365,7 +365,38 @@ function roadsMesh(b,s){
   });
  }
 }
-export function buildTerrain(b,s){
- terrain(b);banks(b,s);roadsMesh(b,s);
+export function buildTerrain(b){
+ terrain(b);banks(b);roadsMesh(b);
+}
+
+export const groundBounds=[-34,256,1260,1400],groundSize=3072;
+// Rain only needs additional depth samples below street level. Compute
+// the land in parallel; stairs and bridge decks are added on the page.
+function lowGround(){
+ const [x,z,w,h]=groundBounds,sx=w/groundSize,sz=h/groundSize;
+ const regions=[[mingLake.x0-17,mingLake.z0-15,mingLake.x1+16,mingLake.z1+28],
+   [libraryPond.x0-8,libraryPond.z0-9,libraryPond.x1+8,libraryPond.z1+8],...basins.map(b=>b.bounds)];
+ return regions.map(([x0,z0,x1,z1])=>{
+   const left=floor((x0-x)/sx),top=floor((z0-z)/sz);
+   const right=floor((x1-x)/sx),bottom=floor((z1-z)/sz);
+   const levels=new Float64Array((right-left+1)*(bottom-top+1));
+   let n=0;
+   for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++)
+     levels[n++]=baseLevel(x+(i+.5)*sx,z+(j+.5)*sz);
+   return {left,top,right,bottom,levels};
+ });
+}
+
+// The terrain does not need the sign atlas or the scene's collision data.
+// The inline and worker paths produce the same set of typed arrays.
+export function terrainBatches(){
+ const pool=new BatchPool(),closed=[];
+ pool.flush=b=>closed.push(b);
+ buildTerrain(new Builder(pool));
+ for(const b of [...closed,...pool.pending.values()]){
+   const Index=b.count<=65535?Uint16Array:Uint32Array;
+   b.i=new Index(b.i);
+ }
+ return {pending:pool.pending,closed,low:lowGround()};
 }
 

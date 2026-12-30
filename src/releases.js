@@ -8,6 +8,10 @@ export const author={
 // the game does not add an entry or reset the version acknowledgement.
 export const releases=[
  {
+  version:'1.2.1',date:'2026-12-29',
+  message:'新增了小蓝模型；优化了五教建模；优化了东门外场景；新增了锦熙楼模型；修复了一些问题。'
+ },
+ {
   version:'1.2',date:'2026-12-29',
   message:'新增了小蓝模型；优化了五教建模；优化了东门外场景；新增了锦熙楼模型。'
  },

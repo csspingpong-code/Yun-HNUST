@@ -1,5 +1,6 @@
 import {M} from './geo.js';
 import {mingSteps,northernGardens} from './gardens.js';
+import {internationalHall} from './levels.js';
 import {biologyLane,northDrive,avenueX,avenueHeight,ground,square as terrace} from './plan.js';
 import {PI,sin,cos,abs,rng,lerp} from './math.js';
 import {solid,plot,deck,anchor} from './space.js';
@@ -210,7 +211,8 @@ function arts(b,s,a){
    }
    anchor(b,s,'story',0,1.715,10.553,'看展览海报',{title:'雨天的速写',text:'把弧形招牌、斜立的石片和细长的窗格画在一张纸上。等雨停了，树影和倒影又会给这座楼换一副模样。'});
  });
- b.at(280,0,473,PI/2,()=>{
+ const {x:ix,z:iz}=internationalHall;
+ b.at(ix,0,iz,PI/2,()=>{
    block(b,s,'国际教育楼',30,15,11.413,0xc59579);
    for(let i=-3;i<=3;i++)for(let j=0;j<3;j++)pane(b,i*4.037,2.1+3.567*j,7.561,3.116,2.069,4);
    for(const q of [-1,1])b.at(q*15.031,0,0,q*PI/2,()=>{
@@ -239,8 +241,12 @@ function arts(b,s,a){
    plaza(b,s,0,14.1,30,8.4,0x85817c,M.ROAD,.098,false);
    for(const q of [-1,1])for(let i=0;i<2;i++)sedan(b,s,q*(9+i*3.5),14.85,.06,i%2?0x32363b:white);
  });
- s.reserve(297,473,7,9,0,'lawn');
- for(let i=-4;i<=4;i++)b.floor(305+i*.8,.09,473,.46,3.96,white,M.LINE);
+ // Reconnect the forecourt to the west footway, south of the T junction.
+ plaza(b,s,ix+19.1,iz+1,2.04,5.14,0xbcb4a4,M.TILE,.125,false);
+ s.reserve(ix+17,iz,7,9,0,'lawn');
+ b.at(305.34,0,iz+1,.042,()=>{
+   for(let i=-4;i<=4;i++)b.floor(i*.8,.096,0,.46,3.96,white,M.LINE);
+ });
  plaza(b,s,373.65,485.09,6.97,5.082,0x85817c,M.ROAD,.105,false);
  for(let i=0;i<9;i++)b.floor(361.1+(i-4)*.774,.096,493.861,.432,3.863,white,M.LINE);
  for(let i=0;i<4;i++){
@@ -552,11 +558,7 @@ function tenPassage(b,s,a){
    for(const k of [-1,1])b.box(k*.163,1.15,.152,.039,.622,.089,steel,M.METAL);
    b.box(0,3.324,.326,3.235,.18,1.427,white,M.WALL);
  });
- // Noticeboard at the top and a flush transition to the road under the bridge.
- b.at(374,0,529.54,PI,()=>{
-   b.box(0,h+.49,.024,3.06,.616,.091,0x284e5a,M.METAL);
-   label(b,a,'第十教学楼',0,h+.49,.08,2.41,.382,{bright:true});
- });
+ // Keep the parapet clear above the road.
  plot(b,s,371.7,527.91,22,4.2,'walk');
  for(const x of [366,380.5]){
    for(const z of (x===366?[503.62,509.57,515.52,521.47,533.41]:[505.22,511.8,521.47,533.41])){
@@ -597,18 +599,10 @@ function tenPassage(b,s,a){
 
 
 function trackCorner(b,s){
- // Open lawn between the footway, track fence and timber walk.
+ // Continuous lawn from the street to the curved terraces.
  plaza(b,s,381.06,478.54,2.4,23.23,0x616367,M.ROAD,.164,false);
  b.box(381.97,-.24,478.54,.47,.781,23.16,0x8c8471,M.STONE);
- const z=487.46;
- for(let i=0;i<122;i++)b.floor(388.17+i*.212,.239,z,.205,2.38,0x98593f,M.WOOD);
- b.box(401.06,.064,z,25.99,.316,2.39,0x643826,M.WOOD);
- s.deck(401.06,z,25.98,2.41,0,.246,'wood');
- s.reserve(401.06,z,26.58,2.61,0,'walk');
  plaza(b,s,385.79,490.27,6.32,1.66,0xb4a28b,M.TILE,.14,false);
- b.box(389.27,.082,489.2,2.415,.288,3.562,0x8d5039,M.WOOD);
- s.deck(389.27,489.2,2.411,3.567,0,.232,'wood');
- s.reserve(389.27,489.2,3.011,3.767,0,'walk');
  for(const [x,y] of [[384.38,490.09],[395.32,489.72],[404.92,489.97]]){
    addTree(s,x,y,0,.868,x*.212,0xe4ebd2);
    b.floor(x,.174,y,1.212,1.22,0x6f6246,M.EARTH);

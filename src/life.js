@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {M,makeGeometry,UP,norm} from './geo.js';
-import {PI,TAU,abs,min,max,sin,cos,hypot,atan2,lerp,clamp,tint,blend,rng,sq,ease,angle,measure} from './math.js';
-import {ground,roads,lakeAt,byRoad,insideCampus} from './plan.js';
+import {PI,TAU,abs,min,max,sin,cos,hypot,atan2,lerp,clamp,tint,blend,rng,sq,ease,angle,measure,offsetLine} from './math.js';
+import {ground,roads,lakeAt,byRoad,insideCampus,lideDrive,lakeDrive} from './plan.js';
 import {busLine,stations} from './street.js';
 import {doorPanel} from './south.js';
 import {label,brass,iron} from './craft.js';
@@ -18,7 +18,7 @@ void animate(inout vec4 v,inout vec3 n,int m,vec3 data) {
  float rate=data.y;
  float run=smoothstep(7.5,9.,rate);
  float t=data.x, strength=data.z;
- float f=cos(t)*strength,bounce=(.026+run*.038)*(-cos(t*2.)) * strength;
+ float f=cos(t)*strength;
  if(m>=41&&m<=44){
    bool left=(m==41||m==42);
    float q=left?t:t+3.14159265;
@@ -38,7 +38,6 @@ void animate(inout vec4 v,inout vec3 n,int m,vec3 data) {
  } else if(m==49){
    if(weather.z<.22||run>.5){v.xyz=vec3(0.);return;}
  }
- v.y+=bounce;
  v.z+=max(0.,v.y-.88)*run*.17;
  v.x+=sin(t)*.022*strength;
 }
@@ -122,25 +121,54 @@ const chat=[
  ['背着画夹的同学','明湖里藏着一座小岛。风小时，西桥的石栏能在湖面上再画一遍。'],
  ['去上课的同学','我最喜欢下雪之后的东门，只剩草坡上那个 U 还是红的。']
 ];
+// Rotate the sole around the same knee and hip pivots as the shader.
+// Plant the lower shoe on the pavement, with a short flight during a run.
+export function stepHeight(t,run,strength){
+ const sole=q=>{
+   const hip=-(run?.686:.423)*cos(q)*strength;
+   const shin=hip+.079+max(0,sin(q+.37))*(run?1.38:.59)*strength;
+   const a=cos(shin),b=sin(shin);
+   return .913-.411*cos(hip)-.025*sin(hip)-.45*a-.036*b-hypot(.023*a,.132*b);
+ };
+ const flight=run?.071*sq(max(0,abs(cos(t))-.52)/.48)*strength:0;
+ return flight-min(sole(t),sole(t+PI));
+}
+
 export class Walkers {
  constructor(v,s) {
   this.v=v;this.s=s;this.matrix=new T.Matrix4();this.col=new T.Color();this.meshes=[];this.people=[];
   const R=rng(12476);
   for(let i=0;i<10;i++) {
    const m=new T.InstancedMesh(walkerGeo(i),v.instances,96);
-   m.frustumCulled=false;m.layers.enable(1);m.count=0;m.name='walkers-'+i;v.scene.add(m);this.meshes.push(m);
+   m.frustumCulled=false;m.layers.enable(2);m.count=0;m.name='walkers-'+i;v.scene.add(m);this.meshes.push(m);
   }
+  // One continuous walk through the arch on either pavement. The
+  // adjacent road sections meet the bridge in the same direction.
+  const overBridge=measure([...lideDrive.p,...lakeDrive.p]);
   for(const r of roads) {
+   if(r===lakeDrive)continue;
+   const c=r===lideDrive?overBridge:r.c;
    const trail=r.style==='trail',side=r.width*.5+r.walk*.43;
-   if(r.c.length<30)continue;
+   if(c.length<30)continue;
+   // Measure each pavement once. Applying a lateral offset to the
+   // road tangent every frame made walkers jump sideways at bends.
+   const lanes=new Map();
+   const add=(t,offset,speed)=>{
+     if(!lanes.has(offset)){
+       const line=r===lideDrive?overBridge.points:r.p;
+       lanes.set(offset,measure(offsetLine(line,offset,r.closed),r.closed));
+     }
+     const path=lanes.get(offset);
+     this.add(path,t*path.length/c.length,0,speed,R,false);
+   };
    const step=trail?72:r.width<6?67:43;
-   for(let t=R(7,step);t<r.c.length-4;t+=R(step*.76,step*1.62)){
+   for(let t=R(7,step);t<c.length-4;t+=R(step*.76,step*1.62)){
     const sign=R.pick([1,-1]);
     const offset=trail?sign*.51:side*sign;
-    this.add(r.c,t,offset,sign*R(1.03,1.55),R,false);
+    add(t,offset,sign*R(1.03,1.55));
     if(R.chance(.22)) {
       const p=this.people.at(-1);
-      this.add(r.c,t+.26,offset-sign*.651,p.speed,R,false);
+      add(t+.26,offset-sign*.62,p.speed);
     }
    }
   }
@@ -154,7 +182,7 @@ export class Walkers {
    o.prompt=this.s.interact('talk',0,0,1.3,'和同学聊聊',{title:run?'跑步的同学':title,text:run?chat[2][1]:text,range:2.75,bias:.78,disabled:true});
    this.people.push(o);
  }
- update(dt) {
+ update(dt,hide=false) {
   const {x,z}=this.v.camera.position,lod=this.v.opts.lod;
   const runD2=sq(160)*lod,walkD2=sq(125)*lod;
   const {weather,rain,snow}=this.v.climate;
@@ -163,7 +191,7 @@ export class Walkers {
   for(const m of this.meshes)m.count=0;
   for(const o of this.people) {
     o.prompt.disabled=true;
-    if(o.run&&trackClosed)continue;
+    if(hide||o.run&&trackClosed)continue;
     const c=o.c;let v=o.speed;
     const near=o.dist<sq(2.43)&&!o.run;
     if(!near)o.t+=dt*v;
@@ -177,7 +205,7 @@ export class Walkers {
     const y=this.s.floorAt(q.x,q.z);
     if(y.water||!insideCampus(q.x,q.z))continue;
     const obstacle=this.s.resolve(q.x,q.z,y.y+.05,.196,1.63,true,true);
-    if(obstacle&&!['post','tree','rail'].includes(obstacle.type))continue;
+    if(obstacle&&!['post','tree'].includes(obstacle.type))continue;
     const yaw=near?atan2(x-q.x,z-q.z):q.yaw+(v<0?PI:0);
     if(o.yaw===null)o.yaw=yaw;else o.yaw+=angle(yaw-o.yaw)*min(1,dt*5.2);
     const pace=o.run?10.3:5.68;
@@ -185,7 +213,7 @@ export class Walkers {
     o.hold=ease(o.hold,near?0:1,10,dt);
     const k=o.scale,a=cos(o.yaw)*k,b=sin(o.yaw)*k;
     const m=this.meshes[o.id],i=m.count++;
-    this.matrix.set(a,0,b,q.x, 0,k,0,y.y+.012, -b,0,a,q.z, 0,0,0,1);
+    this.matrix.set(a,0,b,q.x, 0,k,0,y.y+stepHeight(o.gait,o.run,o.hold)*k, -b,0,a,q.z, 0,0,0,1);
     m.setMatrixAt(i,this.matrix);m.setColorAt(i,this.col.setRGB(o.gait,pace,o.hold));
     o.prompt.disabled=false;o.prompt.x=q.x;o.prompt.z=q.z;o.prompt.y=y.y+1.34;
   }

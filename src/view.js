@@ -5,10 +5,9 @@ import {Post} from './post.js';
 import {Water} from './water.js';
 import {Shelter,fleetSize} from './shelter.js';
 import {Builder,MeshStore} from './geo.js';
-import {cos,sin,min,max,clamp,sq,floor,lerp} from './math.js';
+import {min,max,clamp,sq} from './math.js';
 import {canvas,loadTextures} from './texture.js';
-import {mingLake,libraryPond} from './plan.js';
-import {basins} from './levels.js';
+import {groundBounds as bounds,groundSize as size} from './terrain.js';
 
 export const PRESETS=[
  {name:'流畅',maxPixels:920000,shadow:1024,shadowFar:1024,far:280,lod:.62,ao:0,aa:1,bloom:0,mirror:0,grass:.35},
@@ -27,9 +26,7 @@ const shadowTarget=(size)=>{
   depth.magFilter=T.LinearFilter;depth.minFilter=T.LinearFilter;depth.compareFunction=T.LessEqualCompare;
   return target;
 };
-const bounds=[-34,256,1260,1400];
-function lightmap(s){
- const size=3072;
+function lightmap(s,low){
  const map=canvas(size),ctx=map.getContext('2d',{willReadFrequently:true});
  ctx.setTransform(size/bounds[2],0,0,size/bounds[3],-bounds[0]*size/bounds[2],-bounds[1]*size/bounds[3]);
  ctx.fillStyle='#ff00ff';ctx.fillRect(bounds[0],bounds[1],bounds[2],bounds[3]);
@@ -58,11 +55,12 @@ function lightmap(s){
  // The previously opaque alpha channel stores the depth below the street
  // for ground splashes. Keep open water at zero, it has its own rain shader.
  const sx=bounds[2]/size,sz=bounds[3]/size;
- const lower=[[mingLake.x0-17,mingLake.z0-15,mingLake.x1+16,mingLake.z1+28],
-   [libraryPond.x0-8,libraryPond.z0-9,libraryPond.x1+8,libraryPond.z1+8],...basins.map(b=>b.bounds)];
- for(const [x0,z0,x1,z1] of lower)for(let j=floor((z0-bounds[1])/sz);j<=(z1-bounds[1])/sz;j++){
-  for(let i=floor((x0-bounds[0])/sx);i<=(x1-bounds[0])/sx;i++){
-   const f=s.floorAt(bounds[0]+(i+.5)*sx,bounds[1]+(j+.5)*sz);
+ for(const {left,top,right,bottom,levels} of low){
+  let n=0;
+  for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+   const level=levels[n++];
+   if(level>=0)continue;
+   const f=s.floorAt(bounds[0]+(i+.5)*sx,bounds[1]+(j+.5)*sz,0,level);
    bytes[(j*size+i)*4+3]=f.water?0:255*(1+min(0,f.y)/4);
   }
  }
@@ -75,7 +73,8 @@ class SunMap {
  constructor(view,span,depth,slot) {
    this.view=view;this.span=span;this.depth=depth;this.slot=slot;
    const cam=this.cam=new T.OrthographicCamera(-span/2,span/2,span/2,-span/2,.25,depth);
-   cam.layers.set(1);this.last=vec().setScalar(1e5);this.key=vec();
+   // Layer 1 is cached scenery. Layer 2 follows the current actor poses.
+   cam.layers.set(slot===3?2:1);this.last=vec().setScalar(1e5);this.key=vec();
    this.pv=view.shared['lightPV'+slot].value;
    this._center=vec();this._dv=vec();this._origin=vec();
  }
@@ -83,12 +82,12 @@ class SunMap {
    if(this.target?.width===size)return;
    this.target?.dispose();
    this.target=shadowTarget(size);
-   this.view.shared[this.slot===1?'shNear':'shFar'].value=this.target.depthTexture;
+   this.view.shared[['shNear','shFar','shActors'][this.slot-1]].value=this.target.depthTexture;
    this.last.setScalar(1e5);
  }
  draw(force) {
    const {scene,camera,climate,renderer,depthMat,frame}=this.view;
-   const cam=this.cam,near=this.slot===1,dir=climate.uniforms.keyDir.value;
+   const cam=this.cam,near=this.slot!==2,dir=climate.uniforms.keyDir.value;
    const center=this._center.copy(camera.position);
    const dv=camera.getWorldDirection(this._dv);
    center.x+=dv.x*(near?8:36);center.z+=dv.z*(near?8:36);center.y=clamp(center.y,3,80);
@@ -121,7 +120,8 @@ export class View {
   this._pv=new T.Matrix4();this._col=new T.Color();this._near=[];
   this.shared={
    ...this.climate.uniforms,leaves:u(assets.leaves),labels:u(assets.atlas.tex),colorTiles:u(assets.albedo),normalTiles:u(assets.normals),
-   shNear:u(null),shFar:u(null),lightPV1:u(new T.Matrix4()),lightPV2:u(new T.Matrix4()),
+   shNear:u(null),shFar:u(null),shActors:u(null),actorTexel:u(0),
+   lightPV1:u(new T.Matrix4()),lightPV2:u(new T.Matrix4()),lightPV3:u(new T.Matrix4()),
    texel:u(new T.Vector2()),shadowMode:u(2),groundInfo:u(null),roofHeight:u(null),
    shuttleCover:u(Array.from({length:fleetSize},()=>new T.Vector4(-50,0,-50,0))),
    shuttleDir:u(Array.from({length:fleetSize},()=>new T.Vector4(1,0,0,1))),
@@ -139,6 +139,7 @@ export class View {
   this.geo=new Builder(this.store);
   this.post=new Post(r);
   this.sun1=new SunMap(this,69,255,1);this.sun2=new SunMap(this,333,645,2);
+  this.actorSun=new SunMap(this,78,190,3);
   this.water=new Water(this.scene,this.shared,r);
   this.frame=0;this.dirty=true;this.scale=1;this.setQuality(quality);
  }
@@ -160,10 +161,11 @@ export class View {
   r.compile(post.scene,post.cam);
   r.getContext().flush();
  }
- build(s){
-  this.space=s;this.store.finish();
+ build(s,terrain){
+  this.space=s;this.store.finish(terrain);
   s.shelter=new Shelter(this.store.nodes);this.shared.roofHeight.value=s.shelter.texture;
-  this.shared.groundInfo.value=lightmap(s);
+  this.shared.groundInfo.value=lightmap(s,terrain.low);
+  terrain.low.length=0;
   // Shelter has finished reading the static triangles. Each chunk can now
   // release its CPU copy after its first draw. Keep dynamic meshes and the
   // CPU roof grid for weather and movement. A restored context reloads main.
@@ -175,15 +177,22 @@ export class View {
   for(const t of [this.shared.groundInfo.value,this.assets.albedo,this.assets.normals])t.onUpdate=releasePixels;
  }
  setQuality(q) {
-   if(this.space&&q!==this.quality){
-     loadTextures(this.assets,q).then(()=>{this.dirty=true}).catch(e=>console.warn('纹理调整失败',e));
-   }
+   if(!this.space)return this.applyQuality(q);
+   if(q===this.requestedQuality)return;
+   this.requestedQuality=q;
+   loadTextures(this.assets,q).then(()=>{
+     if(q===this.requestedQuality&&this.quality!==q)this.applyQuality(q);
+   }).catch(e=>{this.requestedQuality=null;console.warn('纹理调整失败',e)});
+ }
+ applyQuality(q){
    this.quality=q;
    const opts=this.opts=PRESETS[q];
    this.scale=1;
    this.shared.detailLevel.value=q;
    this.shared.shadowMode.value=q>0?2:1;
    this.sun1.resize(opts.shadow);this.sun2.resize(opts.shadowFar);
+   const actorSize=[768,1024,1536,2048][q];
+   this.actorSun.resize(actorSize);this.shared.actorTexel.value=1/actorSize;
    this.shared.texel.value.set(1/opts.shadow,1/opts.shadowFar);
    this.resize();
  }
@@ -191,7 +200,7 @@ export class View {
    const cap=Math.sqrt(this.opts.maxPixels/max(1,w*h));
    const scale=custom?1:min(dpr*(this.quality===3?1.15:1),cap)*this.scale;
    const W=max(64,Math.round(w*scale)),H=max(48,Math.round(h*scale));
-   this.renderer.setSize(W,H,false);
+   if(!this.frame)this.renderer.setSize(W,H,false);
    this.post.size(W,H,this.opts);
    this.camera.aspect=W/H;this.camera.updateProjectionMatrix();
    this.dirty=true;
@@ -227,12 +236,17 @@ export class View {
  }
  draw(dt){
    const r=this.renderer,c=this.camera,p=c.position;
+   // Assigning canvas.width clears the last presented frame immediately.
+   // Do it only once, on the same tick that produces its replacement.
+   const {width,height}=this.post.main;
+   if(r.domElement.width!==width||r.domElement.height!==height)r.setSize(width,height,false);
    this.frame++;r.info.reset();
    this.localLights();
    this.store.update(p.x,p.z,this.opts.far,this.opts.lod,this.dirty);
    this.water.update(dt,this.climate.t,c,this.frustum);
    if(this.climate.cloud<.91){
     this.sun1.draw(this.dirty);this.sun2.draw(this.dirty);
+    this.actorSun.draw(true);
    }
    this.water.render(c,this.post.mirror,this.quality,this.frame,this.dirty);
    r.setRenderTarget(this.post.main);r.clear();r.render(this.scene,c);

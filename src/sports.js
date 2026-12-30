@@ -176,14 +176,14 @@ function grandstand(b,s,a,width,large=true){
     s.light(u,base+H-1.25,w,.8,0xffecd5,10.82);
   }
  }
- // Elevated press desk and banner leave the walkway clear.
- const signY=backH+2.962,signZ=rear+3.867;
- b.box(0,signY,signZ,width*.425,1.49,.155,0x15519c,M.WALL);
- for(const q of [-1,0,1])b.post(q*span,signY+.71,signZ,.049,1.118,white,M.METAL,7);
- b.box(0,signY,signZ+.08,3.16,3.16,.15,0x15519c,M.WALL);
- b.sign(0,signY,signZ+.172,3,3,emblem(a),0xffffff,M.SCREEN);
- b.box(0,signY-.79,signZ,width*.431,.105,.17,white,M.METAL);
- s.obstacle(...b.world(0,signZ),width*.43,.16,b.frame.yaw,base+signY+.76,base+signY-.856,'banner');
+ // Hang the crest from the lighting crossbar below the central truss.
+ // On this step the bottom edge stays well above the stair lane.
+ const signY=H-2.36,signZ=-depth*.504;
+ b.rod([0,signY,signZ-.063],[0,signY,signZ+.063],1.487,1.487,white,M.METAL,48);
+ for(const q of [-1,1]){
+   b.post(q*.652,signY+1.303,signZ,.031,H*.94-signY-1.303,white,M.METAL,7);
+   b.at(0,signY,signZ,q<0?PI:0,()=>b.sign(0,0,.076,3,3,emblem(a),0xffffff,M.SCREEN));
+ }
 }
 
 
@@ -351,8 +351,7 @@ function westPerimeter(b,s){
      });
    });
  }
- const pts=[[381,454],[381,466],[389,476],[402,481.2],[413,483]];
- for(let j=1;j<pts.length;j++)section(pts[j-1],pts[j]);
+ section([381,454],[381,466]);
  b.at(432,.051,488.654,.05,()=>{
    // Camera mast and small time display.
    b.post(0,0,0,.255,.636,0x958f7a,M.GRANITE,10);

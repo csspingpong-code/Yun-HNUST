@@ -1,9 +1,11 @@
 import {PI,sin,cos,abs,min,max,hypot,clamp,smooth} from './math.js';
 
 // Shared origins for the buildings, entrance furniture and map markers.
-export const gym={x:514.45,z:400};
+export const gym={x:514.45,z:445};
 export const gymBoard={x:gym.x-11.529,z:gym.z+21.087};
 export const foreignHall={x:350.13,z:424.21};
+export const internationalHall={x:280,z:499};
+export const landY=-.015;
 
 // Jinxi's west entrance is one storey above the row of shops. The
 // embankment starts at the end of the shops, where the service road rises.

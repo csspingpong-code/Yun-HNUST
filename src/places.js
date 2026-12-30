@@ -1,6 +1,6 @@
 import {PI,abs,atan2,hypot,sin,cos,clamp,heading,sq,min,max} from './math.js';
 import {byRoad,lakeAt,ground,mingLake} from './plan.js';
-import {firstTrack,pitch,foreignHall,gymBoard} from './levels.js';
+import {firstTrack,pitch,foreignHall,gym,gymBoard,internationalHall} from './levels.js';
 const goalZ=firstTrack.z-pitch(firstTrack).half;
 
 export const titleShots=[
@@ -42,7 +42,7 @@ const entries=[
  ['ligong','立功楼','月湖','立功楼','走过架空连廊，沿路可以抵达月湖桥。',[742,898,738,876,8.17],19],
  ['liyan','立言楼','月湖','立言楼','这里是四立楼的西北角。',[741,845,740,826,7.3],19],
  ['arts','美术楼','北校','美术楼','美术楼斜对路口，穿过石柱之间的门廊，向东走就是十教。',[319.4,488.65,330,509,7],16],
- ['international','国际教育楼','北校','路口','沿明湖北路向西，过斑马线就是国际教育楼。',[311.8,484,287,472,5],12],
+ ['international','国际教育楼','北校','路口','沿明湖北路向西，路口南侧的斑马线通向国际教育楼。',[312.6,internationalHall.z+5,internationalHall.x+7,internationalHall.z,5],12],
  ['foreign','外语楼','北校','外国语学院','穿过两排小蓝，走上南门的圆柱门廊。',[foreignHall.x,foreignHall.z+21.35,foreignHall.x,foreignHall.z+8.11,7.3],14],
  ['sevenRoad','第一田径场西路','北校','前往七区','跟随绿色路灯向七区走。',[377.3,484.5,376,450,3],13],
  ['seven','七区北侧小门','北校','小门','找找校名旁的校徽。',[294.6,327.1,291.33,318,1.96],9],
@@ -116,7 +116,7 @@ export function district(x,z,spot){
  if(x>382&&x<413&&z>469&&z<490.5)return '北田西南角';
  if(x>950.5&&x<989.4&&z>955.9&&z<986.9)return '第五教学楼';
  if(x>547&&x<592&&z>542&&z<569)return '锦熙楼';
- if(x>496&&x<533&&z>389&&z<422)return '第一体育馆';
+ if(abs(x-gym.x)<18.5&&z>gym.z-11&&z<gym.z+22)return '第一体育馆';
  if(spot)return spot.name;
  if(x>1137&&z>790&&z<854)return x>1159.5?'东门外广场':'东门入口';
  if(x>700&&z>784&&z<1001)return x>1016?'东门草坪':'月湖畔';

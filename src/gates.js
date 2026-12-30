@@ -11,11 +11,18 @@ export function scooter(b,s,x,z,yaw,paint=0x9bc7ba,box=true,level=.112){
  const [u,y,v]=b.local(x,level,z),angle=yaw+b.frame.yaw;
  s.obstacle(u,v,.63,1.825,angle,y+1.26,y-.12,'scooter');s.reserve(u,v,.855,2.024,angle,'bike');
  s.shadow(u,v,.893,2.1,.72,angle,.49);
- b.detail(()=>b.at(x,level,z,yaw,()=>{
+ b.detail(()=>b.at(x,level,z,yaw,()=>scooterBody(b,paint,box)));
+}
+export function scooterBody(b,paint,box,near=true){
    const black=0x242729,chrome=0x9da7a0,white=0xe1e4db;
    for(const k of [-1,1]){
     const z=k*.604;
-    b.rod([-.079,.242,z],[.079,.242,z],.239,.239,black,M.TARTAN,14);
+    if(!near){
+      b.rod([-.084,.242,z],[.084,.242,z],.242,.242,black,M.TARTAN,12);
+      b.rod([-.09,.242,z],[.09,.242,z],.134,.134,chrome,M.METAL,8);
+      continue;
+    }
+    b.rod([-.079,.242,z],[.079,.242,z],.242,.242,black,M.TARTAN,16);
     b.rod([-.091,.242,z],[.091,.242,z],.169,.169,chrome,M.METAL,12);
     b.rod([-.103,.242,z],[.103,.242,z],.14,.14,0x484c4c,M.METAL,12);
     b.rod([-.121,.242,z],[.121,.242,z],.057,.057,chrome,M.METAL,8);
@@ -25,19 +32,19 @@ export function scooter(b,s,x,z,yaw,paint=0x9bc7ba,box=true,level=.112){
     }
     b.rod([k*.131,.246,-.596],[k*.141,.334,-.05],.052,.052,iron,M.METAL,7);
    }
-   b.ball(0,.542,-.341,.294,.22,.44,paint,M.METAL,12,7);
+   b.ball(0,.542,-.341,.294,.22,.44,paint,M.METAL,near?12:7,near?7:4);
    b.box(0,.375,-.223,.408,.315,.427,paint,M.METAL);
    b.box(0,.225,.164,.412,.119,.634,0x3b3e3d,M.TARTAN);
    b.box(0,.243,.148,.43,.055,.693,paint,M.METAL);
    b.beam([0,.257,.342],[0,.892,.506],.424,.148,paint,M.METAL);
-   b.ball(0,.658,.471,.248,.232,.126,paint,M.METAL,12,6);
+   b.ball(0,.658,.471,.248,.232,.126,paint,M.METAL,near?12:7,near?6:4);
    b.rod([0,.636,.5],[0,.995,.411],.071,.06,black,M.METAL,8);
-   b.ball(0,.73,-.31,.299,.108,.409,black,M.TARTAN,12,6);
+   b.ball(0,.73,-.31,.299,.108,.409,black,M.TARTAN,near?12:7,near?6:4);
    b.rod([-.345,.994,.473],[.345,.994,.473],.026,.026,chrome,M.METAL,8);
    b.ball(0,1.03,.495,.239,.122,.162,paint,M.METAL,10,6);
    b.ball(0,1.031,.624,.143,.091,.06,white,M.GLASS,10,5);
-   b.rod([-.15,.292,-.077],[-.31,.012,-.23],.017,.017,iron,M.METAL,6);
-   for(const k of [-1,1]){
+   if(near)b.rod([-.15,.292,-.077],[-.31,.012,-.23],.017,.017,iron,M.METAL,6);
+   if(near)for(const k of [-1,1]){
      b.rod([k*.247,1,.47],[k*.364,1,.411],.029,.03,black,M.TARTAN,7);
      b.rod([k*.204,1.03,.478],[k*.299,1.225,.54],.01,.01,iron,M.METAL,5);
      b.ball(k*.299,1.242,.54,.064,.052,.031,iron,M.METAL,8,4);
@@ -49,7 +56,6 @@ export function scooter(b,s,x,z,yaw,paint=0x9bc7ba,box=true,level=.112){
     b.box(0,.944,-.817,.474,.083,.326,black,M.METAL);
     b.box(0,.878,-.984,.379,.053,.014,0x9b2523,M.GLASS);
    }
- }));
 }
 // The eave board is read from the right. Draw its seal-script strokes directly
 // so its lettering doesn't depend on an installed decorative font.

@@ -3,8 +3,8 @@ import {eastPavilion} from './gates.js';
 import {arrival} from './arrival.js';
 import {M} from './geo.js';
 import {PI,clamp} from './math.js';
-import {deck,anchor,plot,solid} from './space.js';
-import {stair,plaza,label,lamp,edge} from './craft.js';
+import {deck,anchor,plot} from './space.js';
+import {stair,plaza,lamp,edge} from './craft.js';
 
 function letters() {
  const block=pts=>new T.Shape(pts.map(([x,y])=>new T.Vector2(x,y)));
@@ -79,13 +79,7 @@ export function eastGate(b,s,atlas){
       s.benches.push({x,z,yaw:j<0?0:PI,y:.08});
     }
   }
-  anchor(b,s,'story',-4.05,.96,5.4,'读东门寄语',{title:'从这里出发',text:'把第一张照片留给东门的红色 U。往西穿过草坪，沿湖走到冠亭。天快黑的时候，湖边的灯会一盏盏亮起来。',range:3.75});
-  b.at(-4.05,0,5.4,-.26,()=>{
-    solid(b,s,0,.5,0,.86,.99,.145,0x534f45,M.METAL,'sign');
-    b.box(0,1,0,.94,.045,.2,0xce9953,M.METAL);
-    label(b,atlas,'东门草坪',0,.79,.084,.76,.21,{color:0xffe7b9,pixels:48});
-    label(b,atlas,'H N U S T',0,.53,.084,.57,.09,{color:0xffe7b9,pixels:40,face:'Georgia'});
-  });
+  anchor(b,s,'story',0,1.56,.43,'读东门寄语',{title:'从这里出发',text:'把第一张照片留给东门的红色 U。往西穿过草坪，沿湖走到冠亭。天快黑的时候，湖边的灯会一盏盏亮起来。',range:3.75});
  });
  arrival(b,s,atlas);
  eastPavilion(b,s,atlas);

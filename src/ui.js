@@ -298,6 +298,15 @@ export class Interface{
 
  bind(){
   const g=this.g,canvas=cv();
+  // Reading the modifier on movement events also recovers Shift when an
+  // IME handled its original key event. Keep both physical keys independent.
+  const syncShift=e=>{
+    if(!e.shiftKey){
+      g.keys.delete('ShiftLeft');g.keys.delete('ShiftRight');
+    }else if(!g.keys.has('ShiftLeft')&&!g.keys.has('ShiftRight')){
+      g.keys.add(e.code==='ShiftRight'?'ShiftRight':'ShiftLeft');
+    }
+  };
   const keydown=e=>{
    if(this.mode==='boot'||e.altKey||e.metaKey)return;
    const key=e.code;
@@ -340,13 +349,20 @@ export class Interface{
    }
    if(shortcuts[key]){cancel();if(!e.repeat)this.open(shortcuts[key]);return}
    if(plays.includes(key)){
-    cancel();if(!e.repeat&&!g.keys.has(key)){
-      g.keys.add(key);g.trigger(key);
-    }
+    cancel();
+    const pressed=!e.repeat&&!g.keys.has(key);
+    // A menu or lost focus clears held keys. A repeat restores movement
+    // without repeating discrete actions like jumping or mounting a bike.
+    if(pressed||movement.includes(key))g.keys.add(key);
+    if(key!=='ShiftLeft'&&key!=='ShiftRight')syncShift(e);
+    if(pressed)g.trigger(key);
    }
   };
   document.addEventListener('keydown',keydown);
-  document.addEventListener('keyup',e=>g.keys.delete(e.code));
+  document.addEventListener('keyup',e=>{
+    g.keys.delete(e.code);
+    if(this.playing)syncShift(e);
+  });
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-act]');
     if(b&&!b.disabled){this.action(b.dataset.act);return}

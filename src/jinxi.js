@@ -5,7 +5,7 @@ import {stair,plaza,label,planter,iron} from './craft.js';
 import {glass,markBuilding,parkRow} from './architecture.js';
 import {condenser} from './yifu.js';
 import {addTree} from './flora.js';
-import {jinxi,jinxiGrade} from './levels.js';
+import {jinxi,jinxiGrade,landY} from './levels.js';
 import {avenueX} from './plan.js';
 
 const {west,east,north,front,base,stairX,run,rampEnd,roadZ,bankStart}=jinxi;
@@ -42,7 +42,8 @@ function sunkenLane(b,s){
  // The footprint is removed from the land plane in levels.js. Draw only
  // the exposed road and banks here, with matching stations on both edges.
  const surface=(x,x1,z,z1,y0,y1,c,m)=>{
-  const line=(u,v,y)=>[u,jinxiGrade(u)*y+.074,v];
+  // The bank lip must land on the terrain cut, not the raised asphalt.
+  const line=(u,v,y)=>[u,lerp(landY,jinxiGrade(u)+.074,y),v];
   const quad=[line(x,z1,y1),line(x1,z1,y1),line(x1,z,y0),line(x,z,y0)];
   b.quad(...quad,c,m,quad.flatMap(([a,,d])=>[a,-d]));
  };
@@ -58,6 +59,11 @@ function sunkenLane(b,s){
   for(const z of [562.1,567.88])b.beam([x,h(x),z],[u,h(u),z],.185,.084,white,M.GRANITE);
  }
  surface(bankStart,east,568,573,1,0,0xa2ae61,M.LAWN);
+ // Close the short vertical threshold at the end of the ramp.
+ for(const [z,z1,h,h1,m,c] of [[551,557,landY,.074,M.LAWN,0x8ba150],[557,562.1,.074,.074,M.LAWN,0x879443],
+    [562.1,568,.074,.074,M.ROAD,road],[568,573,.074,landY,M.LAWN,0xa2ae61]]){
+   b.quad([rampEnd,landY-.016,z1],[rampEnd,landY-.016,z],[rampEnd,h,z],[rampEnd,h1,z1],c,m,[z1,0,z,0,z,h-landY,z1,h1-landY]);
+ }
  // Drop from the west entrance to the tea shop. The splayed corner
  // follows the curved pavement, leaving the bus route at its original grade.
  b.poly([[stairX,front],[east,front],[east,568],[west,568],[stairX,565.76]],lower,road,M.ROAD);
@@ -382,16 +388,20 @@ function westStair(b,s,a){
  };
  function flight(x,z,yaw,lo,hi,length,count,w){
    b.at(x,0,z,yaw,()=>{
-     const rise=hi-lo;
+     const rise=hi-lo,inner=w-.118;
      for(let j=0;j<count;j++){
        const t=(j+.5)/count;
-       b.box(0,lo+rise*(j+1)/count-.091,t*length,w,.182,length/count+.009,0x848889,M.GRANITE);
+       b.box(0,lo+rise*(j+1)/count-.091,t*length,inner,.182,length/count+.002,0x848889,M.GRANITE);
      }
-     b.beam([0,lo-.11,0],[0,hi-.11,length],w,.174,blue,M.METAL);
+     b.beam([0,lo-.11,0],[0,hi-.11,length],inner,.174,blue,M.METAL);
      deck(b,s,0,length/2,w,length,t=>lo+(.5+t/length)*rise+.056).upper=true;
      for(const k of [-1,1]){
-       const u=k*(w/2-.043);
-       b.beam([u,lo+.352,0],[u,hi+.352,length],.071,.877,blue,M.METAL);
+       // Plumb ends on both stringers enclose every granite tread.
+       const u=k*(w/2-.043),side=(v,h)=>[u+v,lo+h,0],end=(v,h)=>[u+v,hi+h,length];
+       const a=side(-.043,-.222),d=side(.043,-.222),e=side(.043,.864),f=side(-.043,.864);
+       const g=end(-.043,-.222),i=end(.043,-.222),j=end(.043,.864),l=end(-.043,.864);
+       for(const [p,q,r,t] of [[a,f,e,d],[g,i,j,l],[a,g,l,f],[d,e,j,i],[e,f,l,j],[a,d,i,g]])
+         b.quad(p,q,r,t,blue,M.METAL);
        b.beam([u,lo+.96,0],[u,hi+.96,length],.074,.066,aluminium,M.METAL);
        for(let j=0;j<=4;j++)b.post(u,lo+rise*j/4+.51,length*j/4,.023,.483,metal,M.METAL,6);
        for(let j=0;j<6;j++)s.wall(b.world(u,j*length/6),b.world(u,(j+1)*length/6),.091,lo+rise*(j+1)/6+1.05,lo+rise*j/6-.105);

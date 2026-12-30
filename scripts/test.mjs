@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Space} from '../src/space.js';
 import {Builder,MeshStore,M,makeGeometry} from '../src/geo.js';
 import {xiaolan,axle,rideBars,speedReadout} from '../src/xiaolan.js';
+import {cycles} from '../src/cycles.js';
 import {Shelter,shuttleHalfWidth,shuttleHalfLength} from '../src/shelter.js';
 import {sports} from '../src/sports.js';
 import {plumGarden} from '../src/plum.js';
@@ -10,7 +11,7 @@ import {academic} from '../src/buildings.js';
 import {eastGate} from '../src/east.js';
 import {waterside,mingWest} from '../src/waterside.js';
 import {Motion,resetBall,ballPhysics} from '../src/motion.js';
-import {pool,firstTrack,pitch,rimPoint,terrace,stadiumSections,foreignHall,gym,gymBoard} from '../src/levels.js';
+import {pool,firstTrack,pitch,rimPoint,terrace,stadiumSections,foreignHall,gym,gymBoard,internationalHall} from '../src/levels.js';
 import {rectPoly} from '../src/math.js';
 import {Walkers} from '../src/life.js';
 import {biologyLane,byRoad,ground,lakeAt,lakes,mingLake,mingWalk,libraryPond,pondWalk,northDrive,square,westSteps,waterY} from '../src/plan.js';
@@ -124,15 +125,17 @@ test('标题页的学习交流声明在新游戏和继续漫游时都保留，�
  }
 });
 
-test('1.2 只弹本次四条说明，1.1 和 1.0 完整保留在更新记录内',()=>{
+test('1.2.1 沿用 1.2 的四条说明并追加修复条款，旧版本只在更新记录内显示',()=>{
  const first=updates(true),history=updates();
- assert.equal(releases[0].version,'1.2');
- assert.match(first,/>1\.2版本更新<\/h2>/);
+ assert.deepEqual(releases.map(v=>v.version),['1.2.1','1.2','1.1','1.0']);
+ assert.equal(releases[0].message,releases[1].message.slice(0,-1)+'；修复了一些问题。');
+ assert.match(first,/>1\.2\.1版本更新<\/h2>/);
  for(const panel of [first,history]){
-   assert.equal(panel.match(/<li>/g)?.length,4);
-   assert.match(panel.replace(/<[^>]+>/g,''),/新增了小蓝模型；优化了五教建模；优化了东门外场景；新增了锦熙楼模型。Made By ChenJH/);
+   assert.equal(panel.match(/<li>/g)?.length,panel===first?5:9);
+   assert.match(panel.replace(/<[^>]+>/g,''),/新增了小蓝模型；优化了五教建模；优化了东门外场景；新增了锦熙楼模型；修复了一些问题。Made By ChenJH/);
  }
- assert.doesNotMatch(first,/欢迎大家|修复了一些问题|<details/);
+ assert.doesNotMatch(first,/欢迎大家|优化了性能表现|<details/);
+ assert.match(history.replace(/<[^>]+>/g,''),/1\.2 更新内容[\s\S]*新增了小蓝模型；优化了五教建模；优化了东门外场景；新增了锦熙楼模型。Made By ChenJH/);
  assert.match(history,/1\.1 更新内容[\s\S]*<p>修复了一些问题，优化了性能表现。<\/p>/);
  assert.match(history,/<details [^>]+>.*1\.0 更新内容[\s\S]*欢迎大家[\s\S]*ChenJH[\s\S]*GitHub仓库/);
 });
@@ -499,25 +502,26 @@ test('锦熙楼南侧上下两条路不串层，明湖的草岸不盖住台阶�
 });
 
 test('体育馆南面从停车场穿过两段大台阶到入口，路牌可以照常使用',()=>{
- const steps=roundTrip([[gym.x,435],[gym.x,422.3],[gym.x,416.92],[gym.x,411.08]],.443);
+ const steps=roundTrip([35,22.3,16.92,11.08].map(d=>[gym.x,gym.z+d]),.443);
  assert.ok(steps[2]>2.3&&steps[2]<2.7&&steps[3]>4.8);
- assert.ok(roofs.at(gym.x,411.08)>8);
- assert.equal(roofs.at(gym.x,421),0);
+ assert.ok(roofs.at(gym.x,gym.z+11.08)>8);
+ assert.equal(roofs.at(gym.x,gym.z+21),0);
  assert.ok(s.safe(gymBoard.x,gymBoard.z+2.205));
 });
 
-test('两栋楼移到北侧，入口、路牌和原址的碰撞一致',()=>{
- for(const [name,origin,oldZ] of [['第一体育馆',gym,470],['外语楼',foreignHall,469.21]]){
+test('体育馆、国际教育楼南移，入口、路牌和原址的碰撞一致',()=>{
+ for(const [name,origin,oldZ] of [['第一体育馆',gym,400],['外语楼',foreignHall,469.21],['国际教育楼',internationalHall,473]]){
    const f=s.features.filter(o=>o.name===name);
    assert.equal(f.length,1);
    assert.equal(f[0].x,origin.x);assert.equal(f[0].z,origin.z);
-   assert.ok(origin.z<oldZ-40);
+   assert.ok(name==='外语楼'?origin.z<oldZ-40:origin.z>oldZ+20);
    assert.ok(s.safe(origin.x,oldZ),name+' 原址');
    assert.ok(!s.safe(origin.x,origin.z),name+' 新址');
  }
  assert.equal(byID('gymBoard').tx,gymBoard.x);
  assert.equal(byID('gymBoard').tz,gymBoard.z);
- assert.ok(roundTrip([[gym.x,424],[gym.x,416.7]])[1]>.56);
+ assert.ok(roundTrip([[gym.x,gym.z+24],[gym.x,gym.z+16.7]])[1]>.56);
+ assert.equal(byID('international').tz,internationalHall.z);
  assert.ok(roundTrip([[foreignHall.x,445.56],[foreignHall.x,431.73]])[1]>.69);
 });
 
@@ -691,6 +695,11 @@ test('北田西南恢复为可通行的草地，十教东侧荷花池与西亭�
    assert.ok(!f.water&&!f.bridge&&f.y>=0);
  }
  assert.ok(!s.objects.some(o=>o.type==='water'&&o.x<414&&o.z<495));
+ for(const [x,z] of [[389.27,489.2],[396,487.46],[408,487.46],[395,478.4],[404,481.52]]){
+   const f=s.floorAt(x,z);
+   assert.equal(f.kind,'grass');
+   assert.ok(s.safe(x,z,.03,.32),'北田草坪残留阻挡 '+x+','+z);
+ }
  const visitor={x:381.1,z:484,y:.164};
  walk(visitor,391,484,.448);
  walk(visitor,391,490,.448);
@@ -780,26 +789,59 @@ test('小蓝远近模型轴距一致，脚架和轮胎不下沉，车速表与�
  }
 });
 
-test('学府路与东门小蓝停车位落地，可按 E 互动，第一体育馆路牌搬至新楼前',()=>{
+test('自行车和普通电动车的远模保留两轮落地点，近模展示车筐、踏板或后视镜',()=>{
+ for(const [name,model] of Object.entries(cycles)){
+   const [near,far]=[true,false].map(level=>makeGeometry(b=>model(b,level)));
+   assert.ok(far.index.count<near.index.count*.5,name);
+   for(const g of [near,far]){
+     g.computeBoundingBox();
+     const {min,max}=g.boundingBox;
+     assert.ok(Math.abs(min.y)<.002&&max.y>1&&max.x-min.x<.89,name);
+     const pos=g.attributes.position,axle=name.startsWith('bike')?.536:.604;
+     for(const k of [-1,1]){
+       let low=Infinity;
+       for(let i=0;i<pos.count;i++)if(Math.abs(pos.getZ(i)-k*axle)<.003)low=Math.min(low,pos.getY(i));
+       assert.ok(Math.abs(low)<.002,name);
+     }
+   }
+ }
+});
+test('学府路与东门混合停车，只有小蓝可互动，第一体育馆路牌搬至新楼前',()=>{
  const scene=new Space();
  street(new Builder(),scene,atlas);
- const bikes=[];
- assert.deepEqual([...scene.models.keys()].filter(k=>k.startsWith('bike')),['bikeBlue']);
+ const blue=scene.models.get('bikeBlue'),prompts=scene.objects.filter(o=>o.type==='bike');
+ assert.ok(blue.length>=10&&blue.length<=25);
+ assert.equal(blue.length,prompts.length);
+ const vehicles=[];
+ for(const name of ['bikeBlue',...Object.keys(cycles)]){
+   const pedal=name==='bikeCity'||name==='bikeTour',rental=name==='bikeBlue';
+   for(const m of scene.models.get(name)){
+     vehicles.push({...m,name});
+     assert.equal(scene.resolve(m.x,m.z,m.y,.2,1.6,true)?.type,rental?'bike':pedal?'bicycle':'scooter');
+     const angle=m.yaw+(rental?Math.PI/2:0),offset=rental?axle:pedal?.536:.604;
+     for(const k of [-1,1]){
+       const f=scene.floorAt(m.x+k*offset*Math.sin(angle),m.z+k*offset*Math.cos(angle));
+       assert.ok(f.deck&&Math.abs(f.y-m.y)<.003);
+     }
+   }
+ }
+ for(const m of blue){
+   const next=o=>Math.hypot(m.x-o.x,m.z-o.z);
+   assert.ok(prompts.some(o=>o.label==='骑上小蓝'&&next(o)<.01));
+   assert.ok(vehicles.filter(o=>o.name!=='bikeBlue'&&next(o)<1.81).length>=2);
+ }
  for(const [x,z] of [[700.75,561.18],[1087,841]]){
-   const row=scene.models.get('bikeBlue').filter(o=>Math.hypot(o.x-x,o.z-z)<2);
+   const row=vehicles.filter(o=>Math.hypot(o.x-x,o.z-z)<2);
    assert.equal(row.length,3);
-   assert.ok(scene.objects.some(o=>o.type==='bike'&&o.label==='骑上小蓝'&&Math.hypot(o.x-x,o.z-z)<.2));
-   for(const m of row)assert.equal(scene.resolve(m.x,m.z,m.y,.2,1.6,true)?.type,'bike');
-   bikes.push(...row);
+   assert.ok(row.some(o=>o.name==='bikeBlue'&&Math.hypot(o.x-x,o.z-z)<.2));
+   assert.ok(row.some(o=>o.name.startsWith('moped')));
+   assert.ok(row.some(o=>o.name==='bikeCity'||o.name==='bikeTour'));
  }
  const bench=scene.models.get('bench').find(o=>Math.hypot(o.x-714.9,o.z-588.81)<.5);
  assert.ok(bench);
- for(const [obj,offset,dy] of [[bench,.774,.0215],...bikes.map(o=>[o,axle,0])]){
-   for(const side of [-1,1]){
-     const x=obj.x+side*offset*Math.cos(obj.yaw),z=obj.z-side*offset*Math.sin(obj.yaw);
-     const f=scene.floorAt(x,z);
-     assert.ok(f.deck&&Math.abs(f.y-obj.y-dy)<.003);
-   }
+ for(const side of [-1,1]){
+   const f=scene.floorAt(bench.x+side*.774*Math.cos(bench.yaw),bench.z-side*.774*Math.sin(bench.yaw));
+   assert.ok(f.deck&&Math.abs(f.y-bench.y-.0215)<.003);
  }
  const sign=scene.features.find(t=>t.type==='guide'&&t.name==='第一体育馆');
  assert.equal(sign.x,gymBoard.x);assert.equal(sign.z,gymBoard.z);

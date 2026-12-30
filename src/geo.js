@@ -42,17 +42,32 @@ export class Batch {
    this.uvm[k]=u;this.uvm[k+1]=v;this.uvm[k+2]=m;
    this.dye[j]=color>>16;this.dye[j+1]=color>>8;this.dye[j+2]=color;this.dye[j+3]=Math.round(clamp(ao)*255);
  }
- geometry(){
-   const g=new T.BufferGeometry();
-   if(!this.capacity)this.grow();
-   const use=(name,array,stride,normalized=false)=>{
-    const used=this.count*stride;
-    g.setAttribute(name,new T.BufferAttribute(used===array.length?array:array.slice(0,used),stride,normalized));
-   };
-   use('position',this.p,3);use('normal',this.n,3,true);
-   use('uvm',this.uvm,3);use('dye',this.dye,4,true);
-   g.setIndex(this.i);g.computeBoundingSphere();return g;
- }
+}
+// Prefix with the road/terrain vertices once, while packing the final
+// upload. Joining by spatial cell keeps the same culling and draw count.
+function geometry(batch,base=null){
+ const g=new T.BufferGeometry(),offset=base?.count||0,count=offset+batch.count;
+ const use=(name,key,stride,normalized=false)=>{
+   const source=batch[key],used=batch.count*stride;
+   let data;
+   if(offset){
+     data=new source.constructor(count*stride);
+     data.set(base[key].subarray(0,offset*stride));
+     data.set(source.subarray(0,used),offset*stride);
+   }else data=used<source.length*.84?source.slice(0,used):source.subarray(0,used);
+   g.setAttribute(name,new T.BufferAttribute(data,stride,normalized));
+ };
+ use('position','p',3);use('normal','n',3,true);
+ use('uvm','uvm',3);use('dye','dye',4,true);
+ // Index 65535 is reserved by WebGL 2 for primitive restart.
+ const Index=count<=65535?Uint16Array:Uint32Array;
+ let indices=batch.i;
+ if(offset){
+   indices=new Index(base.i.length+batch.i.length);
+   indices.set(base.i);
+   for(let i=0;i<batch.i.length;i++)indices[base.i.length+i]=batch.i[i]+offset;
+ }else if(!(indices instanceof Index))indices=new Index(indices);
+ g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingSphere();return g;
 }
 export class Builder {
  constructor(store=null) {
@@ -222,28 +237,42 @@ export class Builder {
  }
 }
 const sqrt1=x=>Math.sqrt(1+x*x);
-export function makeGeometry(fn) {const b=new Builder();fn(b);return b.mesh.geometry()}
-export class MeshStore {
- constructor(scene,mat) {
-  this.scene=scene;this.mat=mat;this.pending=new Map();this.nodes=[];this.tris=0;this.vertices=0;
- }
+export function makeGeometry(fn) {const b=new Builder();fn(b);return geometry(b.mesh)}
+export class BatchPool {
+ constructor(){this.pending=new Map()}
  batch(id,level) {
   let b=this.pending.get(id);
   if(b&&b.count>62000){this.flush(b,b.level);b=null}
   if(!b){b=new Batch();b.level=level;this.pending.set(id,b)}
   return b;
  }
- flush(b,level){
+}
+export class MeshStore extends BatchPool {
+ constructor(scene,mat) {
+  super();
+  this.scene=scene;this.mat=mat;this.nodes=[];this.tris=0;this.vertices=0;
+ }
+ flush(b,level,base=null){
   if(!b.count)return;
-  const g=b.geometry(),mesh=new T.Mesh(g,this.mat);
+  const g=geometry(b,base),mesh=new T.Mesh(g,this.mat);
   // These coordinates are baked in world space. Their identity transforms never move.
   mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false;
-  this.tris+=b.i.length/3;this.vertices+=b.count;
+  this.tris+=g.index.count/3;this.vertices+=g.attributes.position.count;
   mesh.userData={level,center:g.boundingSphere.center,r:g.boundingSphere.radius};
   this.nodes.push(mesh);
   this.scene.add(mesh);
  }
- finish(){
+ finish(terrain){
+  if(terrain){
+   for(const b of terrain.closed)this.flush(b,b.level);
+   for(const [id,base] of terrain.pending){
+     const b=this.pending.get(id);
+     if(b)this.flush(b,b.level,base);
+     else this.flush(base,base.level);
+     this.pending.delete(id);
+   }
+   terrain.pending.clear();terrain.closed.length=0;
+  }
   for(const [id,b] of this.pending){
     this.flush(b,b.level);
     this.pending.delete(id);

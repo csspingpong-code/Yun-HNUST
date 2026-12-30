@@ -9,7 +9,7 @@ import {label,iron,brass} from './craft.js';
 
 function model(v,fn,casts=true){
  const m=new T.Mesh(makeGeometry(fn),v.mat);
- v.scene.add(m);if(casts)m.layers.enable(1);
+ v.scene.add(m);if(casts)m.layers.enable(2);
  return m;
 }
 function ballShape(b) {

@@ -6,7 +6,8 @@ import {M} from './geo.js';
 // the sound mix and the flight ceiling. Do not project foliage or people.
 export const roofW=3584,roofH=4096;
 const sx=roofW/1216,sz=roofH/1408,origin=256;
-const materials=new Set([M.FLAT,M.ROOF,M.WALL,M.WOOD,M.METAL,M.STONE,M.GRANITE,M.TILE,M.BRICK,M.GLASS,M.CERAMIC,M.SKYLIGHT,M.AWNING]);
+const materials=new Uint8Array(64);
+for(const m of [M.FLAT,M.ROOF,M.WALL,M.WOOD,M.METAL,M.STONE,M.GRANITE,M.TILE,M.BRICK,M.GLASS,M.CERAMIC,M.SKYLIGHT,M.AWNING])materials[m]=1;
 export class Shelter {
  constructor(nodes){
    const grid=this.data=new Uint8Array(roofW*roofH);
@@ -16,7 +17,7 @@ export class Shelter {
      const p=g.attributes.position.array,uv=g.attributes.uvm.array,index=g.index.array;
      for(let i=0;i<index.length;i+=3){
        const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3,m=uv[a+2];
-       if(!materials.has(m))continue;
+       if(!materials[m])continue;
        const y=p[a+1],dy=p[b+1]-y,ey=p[c+1]-y;
        // The gallery roof over the lowered island is below street eye level.
        if(m!==M.ROOF&&m!==M.AWNING&&y<2.04&&y+dy<2.04&&y+ey<2.04)continue;

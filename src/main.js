@@ -17,9 +17,10 @@ import {$} from './icons.js';
 import {Sound} from './sound.js';
 import {places,locate,titleShots} from './places.js';
 import {View} from './view.js';
-import {textureSet,loadTextures} from './texture.js';
+import {textureSet} from './texture.js';
 import {Space} from './space.js';
-import {buildTerrain} from './terrain.js';
+import {terrainBatches} from './terrain.js';
+import {runJob} from './job.js';
 import {heading,PI,atan2,hypot,sin,cos,clamp,min,max} from './math.js';
 
 
@@ -42,6 +43,7 @@ async function main() {
  const quality=initialQuality(save.settings?.quality,navigator);
  save.settings={...save.settings,quality};
  const gui=$('game');
+ const terrain=runJob(globalThis.TERRAIN_JOB);
  progress(.12,'准备光影与材质');await paint();
  if(!gui.getContext('webgl2',{powerPreference:'high-performance',alpha:false,antialias:false,stencil:false})){
   throw new Error('需要 WebGL 2 才能打开三维校园。请在新版 Edge 或 Chrome 中启用图形加速后重试。');
@@ -51,15 +53,15 @@ async function main() {
    failed(new Error('显卡连接中断。等待图形设备恢复中…'));
  });
  gui.addEventListener('webglcontextrestored',()=>location.reload());
- const assets=textureSet();
+ const assets=textureSet(quality);
  const v=new View(gui,assets,quality),b=v.geo,s=new Space();
  v.precompile();
  function build(label,fn){const t=performance.now();fn();if(__DEV__)console.log(label,(performance.now()-t).toFixed(0))}
+ let flora,walkers,motion,fx,streetUpdate;
  async function layout(){
    progress(.23,'绘制道路与湖泊');await paint();
-   build('terrain',()=>buildTerrain(b,s));
-   progress(.39,'铺开东门草坪');await paint();
    build('east',()=>eastGate(b,s,assets.atlas));
+   progress(.39,'铺开东门草坪');await paint();
    build('lake',()=>waterside(b,s,assets.atlas));
    progress(.48,'搭建楼群与图书馆');await paint();
    build('academic',()=>academic(b,s,assets.atlas));
@@ -67,19 +69,20 @@ async function main() {
    progress(.61,'铺设田径场跑道');await paint();
    build('sports',()=>sports(b,s,assets.atlas));
    build('districts',()=>districts(b,s,assets.atlas));
+   progress(.68,'铺设环校巴士线路');await paint();
+   build('plum',()=>plumGarden(b,s,assets.atlas));
+   build('street',()=>street(b,s,assets.atlas));
+   const streetMeshes=registerStreetMeshes(v,s),blossoms=registerBlossoms(v,s);
+   streetUpdate=(x,z)=>{streetMeshes(x,z);blossoms(x,z)};
+   walkers=new Walkers(v,s);
+   motion=new Motion(v,s);
+   fx=new WeatherFX(v,s);
+   progress(.75,'种下香樟与樱花');await paint();
+   build('flora',()=>flora=new Flora(v,s));
+   const batches=await terrain||terrainBatches();
+   build('gpu',()=>v.build(s,batches));
  }
- await Promise.all([loadTextures(assets,quality),layout()]);
- progress(.68,'铺设环校巴士线路');await paint();
- build('plum',()=>plumGarden(b,s,assets.atlas));
- build('street',()=>street(b,s,assets.atlas));
- const streetMeshes=registerStreetMeshes(v,s),blossoms=registerBlossoms(v,s);
- const streetUpdate=(x,z)=>{streetMeshes(x,z);blossoms(x,z)};
- const walkers=new Walkers(v,s);
- const motion=new Motion(v,s);
- const fx=new WeatherFX(v,s);
- progress(.75,'种下香樟与樱花');await paint();
- let flora;build('flora',()=>flora=new Flora(v,s));
- build('gpu',()=>v.build(s));
+ await Promise.all([assets.ready,layout()]);
 
  progress(.86,'整理漫游手记');await paint();
  const sound=new Sound(),world={v,s,flora,streetUpdate,walkers,motion,fx,sound};
@@ -103,7 +106,7 @@ async function main() {
    const drift=.33*span;
    lookAt(x+drift,y+sin(t*.271)*.062,z+drift*.54,u+span*.295,h+sin(t*.317)*.089,w+span*.41,fov+cos(.17*t)*.34);
    v.climate.update(dt);
-   motion.update(dt,null);motion.eye(null);walkers.update(dt);fx.update(dt);
+   motion.update(dt,null);motion.eye(null);walkers.update(dt,scene.east);fx.update(dt);
    streetUpdate(x,z);flora.update(v.dirty);
  }
  const debug=__DEV__?{...world,b,game,places,locate,ui,freeze:false,
@@ -134,11 +137,13 @@ async function main() {
  }
  function frame(now){
   try{
-   if(debug.freeze||document.hidden||ui.modal&&!ui.renderOnce){
+   // A completed texture change needs a frame even in a paused menu.
+   const redraw=ui.renderOnce||v.dirty;
+   if(debug.freeze||document.hidden||ui.modal&&!redraw){
      prev=now;requestAnimationFrame(frame);return;
    }
    const elapsed=(now-prev)/1000;
-   if(elapsed<(ui.mode==='home'?.031:1/158)&&!ui.renderOnce){requestAnimationFrame(frame);return}
+   if(elapsed<(ui.mode==='home'?.031:1/158)&&!redraw){requestAnimationFrame(frame);return}
    const dt=clamp(elapsed,.001,.095);prev=now;
    adapt(elapsed);
    if(ui.mode==='home')panorama(ui.modal?0:dt);

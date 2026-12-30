@@ -3,7 +3,7 @@ import {PI,sin,cos,max,round,rng,ceil,tint,lerp} from './math.js';
 import {solid,deck,plot} from './space.js';
 import {iron} from './craft.js';
 import {scooter} from './gates.js';
-import {parkBlue} from './xiaolan.js';
+import {parkCycle} from './cycles.js';
 import {leafUV} from './texture.js';
 
 export const silver=0xbcc2bf,white=0xe2e1d9,ink=0x343e46;
@@ -87,11 +87,14 @@ export function parkRow(b,s,x,y,z,count,angle=0,spacing=1.01,covered=false){
   const paint=[0xeee5d3,0xb1d0d6,0x3d464b,0x424956,0x69827c,0xe9eae3,0xd19e94];
   for(let i=0;i<count;i++){
    const dx=(i-(count-1)*.5)*spacing;
-   const dz=R(-.176,.17),turn=R(-.22,.24);
+   const dz=R(-.086,.087),turn=R(-.085,.093);
    const [u,h,v]=b.local(dx,0,dz),yaw=b.frame.yaw+turn;
-   if(i%3===1||i%5===2){
-     parkBlue(s,u,h,v,b.frame.yaw-PI/2+turn*.36);
-     s.interact('bike',u,v,h+.94,'骑上小蓝',{range:2.83,bias:.16});
+   if(i%6===1){
+     parkCycle(s,'bikeBlue',u,h,v,yaw);
+   }else if(i%3===2){
+     parkCycle(s,R.chance(.53)?'bikeCity':'bikeTour',u,h,v,yaw);
+   }else if(!covered&&i%3===0){
+     parkCycle(s,R.chance(.47)?'mopedCream':'mopedWine',u,h,v,yaw);
    }else{
      scooter(b,s,dx,dz,turn,R.pick(paint),R.chance(.47),0);
      if(covered&&i%4!==0)b.at(dx,0,dz,turn,()=>scooterHood(b));

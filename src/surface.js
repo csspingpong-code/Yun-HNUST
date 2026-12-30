@@ -68,8 +68,9 @@ void main(){
 }
 `;
 export const shadows=`
-uniform highp sampler2DShadow shNear,shFar;
-uniform mat4 lightPV1,lightPV2;
+uniform highp sampler2DShadow shNear,shFar,shActors;
+uniform mat4 lightPV1,lightPV2,lightPV3;
+uniform float actorTexel;
 uniform vec2 texel;
 uniform int shadowMode;
 float samplePCF(highp sampler2DShadow sm,vec3 p,float r){
@@ -80,7 +81,7 @@ float samplePCF(highp sampler2DShadow sm,vec3 p,float r){
  return (pcf+centerTap)*.2;
 }
 float shadowAt(vec3 pos,vec3 normal,float bias){
- if(shadowMode==0)return 1.;
+ if(shadowMode==0||weather.x>=.91)return 1.;
  float slope=1.-sat(dot(normal,keyDir));
  float b1=bias*(1.+1.35*slope);
  float s1=max(1.,texel.x*2048.);
@@ -88,13 +89,24 @@ float shadowAt(vec3 pos,vec3 normal,float bias){
  float a=max(abs(p.x-.5),abs(p.y-.5));
  p.z-=(.00018+.00032*slope)*bias*s1;
  float v=a<.5?samplePCF(shNear,p,texel.x*1.17):1.;
- if(a<.44)return v;
- float s2=max(1.,texel.y*1536.);
- vec3 q=(lightPV2*vec4(pos+normal*.155*b1*s2,1.)).xyz*.5+.5;
- float b=max(abs(q.x-.5),abs(q.y-.5));
- q.z-=(.00032+.0005*slope)*bias*s2;
- float f=b<.5?samplePCF(shFar,q,texel.y*.95):1.;
- return mix(v,mix(f,1.,smoothstep(.421,.5,b)),smoothstep(.44,.496,a));
+ if(a>=.44){
+   float s2=max(1.,texel.y*1536.);
+   vec3 q=(lightPV2*vec4(pos+normal*.155*b1*s2,1.)).xyz*.5+.5;
+   float b=max(abs(q.x-.5),abs(q.y-.5));
+   q.z-=(.00032+.0005*slope)*bias*s2;
+   float f=b<.5?samplePCF(shFar,q,texel.y*.95):1.;
+   v=mix(v,mix(f,1.,smoothstep(.421,.5,b)),smoothstep(.44,.496,a));
+ }
+ if(v>0.&&distance(pos,cameraPosition)<71.){
+   vec3 actor=(lightPV3*vec4(pos+normal*.015*b1,1.)).xyz*.5+.5;
+   float edge=max(abs(actor.x-.5),abs(actor.y-.5));
+   if(edge<.5){
+     actor.z-=(.00009+.00017*slope)*bias;
+     float shade=samplePCF(shActors,actor,actorTexel);
+     v=min(v,mix(shade,1.,smoothstep(.415,.5,edge)));
+   }
+ }
+ return v;
 }
 `;
 const groundGL=`

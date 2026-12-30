@@ -1,11 +1,11 @@
 import {M,UP,norm} from './geo.js';
 import {fret,pavilionPanel} from './ornament.js';
 import {PI,TAU,sin,cos,atan2,abs,clamp,lerp,min,max,floor,ceil,sq,hypot,dist,tint,blend,offsetLine,roundPath,rng,measure,mixPoint} from './math.js';
-import {ground,mingLake,westBridgeHead} from './plan.js';
+import {ground,mingLake,westBridgeHead,moonEnds} from './plan.js';
 import {solid,deck,plot,anchor} from './space.js';
 import {plaza,wallRail,stair,lamp,label,stone,edge,red,brass,beam,iron} from './craft.js';
 
-export const moonEnds=[[864,929],[902,974]];
+export {moonEnds};
 export const moonDeck=t=>.116+4.25*4*t*(1-t);
 export const guanWalk=[[988,917],[976,902],[969,898],[969,880.6],[969,869.4],[968,850],[952,821]];
 export const lakeWalk=[[895,920],[906,920],[916,920],[934,920],[948,912],[958,899],[958,890],[967.28,890]];
@@ -17,6 +17,27 @@ function bridge(b,s,atlas){
  const h=z=>moonDeck(clamp(z/len));
  s.bridge(a,d,half*2,(v,u)=>h(v+len*.5)+(abs(u)>4.24?.127:0),'road');
  b.at(a[0],0,a[1],angle,()=>{
+   // Keep foliage clear of the railing and leave a turning space behind
+   // the stone end posts. Ramp the exposed deck edges down to the street.
+   plot(b,s,0,len/2,18.65,len+5.5,'lawn');
+   for(const side of [-1,1]){
+     const z=side<0?0:len;
+     b.at(0,0,z,side<0?PI:0,()=>{
+       const lip=(left,right,y,finish,color,mat)=>{
+         const w=right-left;
+         b.quad([left,finish,.84],[right,finish,.84],[right,y,0],[left,y,0],
+           color,mat,[0,0,w,0,w,.84,0,.84]);
+         deck(b,s,(left+right)/2,.42,w,.84,t=>lerp(y,finish,clamp(.5+t/.84)));
+       };
+       lip(-4.23,4.23,h(z),.062,0x66646a,M.ROAD);
+       for(const k of [-1,1]){
+         lip(k<0?-half:4.23,k<0?-4.23:half,h(z)+.124,.124,0xb9aa95,M.GARDEN);
+         b.beam([k*4.29,h(z)+.071,0],[k*4.29,.057,.842],.22,.16,0xbdb6a8,M.GRANITE);
+         b.box(k*5.39,.027,.42,2.31,.187,.84,0xaba696,M.GRANITE);
+       }
+       for(let j=-4;j<=4;j++)b.floor(.865*j,.091,side<0?3.43:2.357,.474,2.396,0xf2eddc,M.LINE);
+     });
+   }
    const curve=t=>-4.29+6.15*Math.sqrt(max(0,1-sq((t-.5)*2)));
    for(let i=0;i<n;i++){
     const t=i/n,q=(i+1)/n,z=t*len,w=q*len,y=h(z),yy=h(w);
@@ -82,9 +103,10 @@ function bridge(b,s,atlas){
     b.quad([-half,depth,z],[half,depth,z],[half,dep2,w],[-half,dep2,w],0x787069,M.WALL,[-half,z,half,z,half,w,-half,w],[0,-1,0]);
    }
    for(let k of [-1,1]){
-    const x=k*(half-.19);s.wall(b.world(x,0),b.world(x,len),.345,7.49,-1,'rail');
+    const x=k*(half-.21);s.wall(b.world(x,0),b.world(x,len),.404,7.49,-1,'rail');
     for(const t of [.073,.256,.744,.927])lamp(b,s,k*5.98,h(t*len)+.135,t*len,0);
     for(const z of [0,len]){
+      s.obstacle(...b.world(x,z),.66,.66,angle,h(z)+1.62,-.11,'rail');
       b.box(x,h(z)+.79,z,.58,1.58,.58,stone,M.GRANITE);
       b.box(x,h(z)+1.53,z,.66,.17,.66,edge,M.GRANITE);
     }

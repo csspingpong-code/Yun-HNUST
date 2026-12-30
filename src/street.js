@@ -6,7 +6,8 @@ import {anchor,solid,deck,plot} from './space.js';
 import {lamp,wallRail,plaza,label,iron,edge,stone,brass,mottoLamp} from './craft.js';
 import {addTree} from './flora.js';
 import {pool,gymBoard} from './levels.js';
-import {axle,xiaolan,parkBlue} from './xiaolan.js';
+import {xiaolan} from './xiaolan.js';
+import {cycles,parkCycle} from './cycles.js';
 
 const frame=0x235051,navy=0x174958;
 function benchModel(b) {
@@ -66,15 +67,15 @@ function binModel(b) {
 export function registerStreetMeshes(v,s){
  const library={
   bench:benchModel,lamp:b=>lamppost(b),boulevard:b=>lamppost(b,true),bin:binModel,
-  bikeBlue:b=>xiaolan(b,v.assets.atlas)
+  ...cycles,bikeBlue:(b,near)=>xiaolan(b,near?v.assets.atlas:null,near)
  };
  const chunks=[];
  const matrix=new T.Matrix4(),white=new T.Color(0xffffff);
  for(const [name,locations] of s.models){
-  const geo=makeGeometry(library[name]);
+  const geo=makeGeometry(b=>library[name](b,true));
   const cells=new Map();
-  const bike=name==='bikeBlue',far=name==='lamp'||name==='boulevard'?315:bike?91:153;
-  const distant=bike?makeGeometry(b=>xiaolan(b,null,false)):null,size=bike?19:79;
+  const cycle=name==='bikeBlue'||!!cycles[name],far=name==='lamp'||name==='boulevard'?315:cycle?91:153;
+  const distant=cycle?makeGeometry(b=>library[name](b,false)):null,size=cycle?24:79;
   for(const o of locations) {
    const key=Math.floor(o.x/size)+Math.floor(o.z/size)*1024;
    if(!cells.has(key))cells.set(key,[]);cells.get(key).push(o);
@@ -172,28 +173,53 @@ function stopBoard(b,s,a,name,x,z,yaw){
  });
 }
 const bayWidth=.89;
-function bikeRack(s,x,z,yaw,n=4,padY=null) {
- const R=rng(Math.round(x*781+z)),angle=yaw+PI/2+R(-.09,.09);let count=0;
- for(let i=0;i<n;i++){
-   const l=(i-(n-1)*.5)*bayWidth,xx=x+cos(yaw)*l,zz=z-sin(yaw)*l;
-   if(!s.clear(xx,zz,.122)||!insideCampus(xx,zz))continue;
-   const q=angle+R(-.025,.025);
-   const dx=axle*cos(q),dz=axle*sin(q);
-   if(!s.clear(xx+dx,zz-dz,.133)||!s.clear(xx-dx,zz+dz,.133))continue;
-   const front=padY??ground(xx+dx,zz-dz),rear=padY??ground(xx-dx,zz+dz);
-   if(Math.abs(front-rear)>.04)continue;
-   const y=(front+rear)*.5;
-   // Lawn sits 15 mm below the nominal ground. Both tyre bottoms are y=0.
-   parkBlue(s,xx,padY??(y-.015),zz,q);
-   count++;
+function bikeRack(s,x,z,yaw,y,models) {
+ const R=rng(Math.round(x*781+z));
+ for(let i=0;i<models.length;i++){
+   const d=(i-(models.length-1)*.5)*bayWidth;
+   parkCycle(s,models[i],x+cos(yaw)*d,y,z-sin(yaw)*d,yaw+R(-.047,.047));
  }
- if(count)s.interact('bike',x,z,(padY??ground(x,z))+1,'骑上小蓝',{range:3.785,omni:true});
 }
 
+// Small paved bays face the footpath. Never scatter vehicles along a
+// whole road, or leave half a row when a tree or entrance takes one slot.
+function campusBays(b,s){
+ const sites=[
+  [829,790.61,3.07],[349,797.5,0],[453.35,805.87,-.2],
+  [795.47,1014.36,PI],[934.5,1077.34,PI/2],[862.74,1434.97,1.56],
+  [877.45,1538.02,-PI/2],[865.94,1319.11,-.15],[997.17,1074.28,-1.55],
+  [565.56,746.68,1.16],[582.45,651.34,-1.66],[493.64,485.51,-1.82],
+  [337.65,486.81,-.03],[354.44,534.95,0],[345.62,648.47,-PI],
+  [520,707.9,0],[314.62,662.89,-1.55],[200.68,682.09,1.59],
+  [202.6,785.07,1.59],[420.2,879.99,1.57],[755.87,591.27,2.01],
+  [819.02,1145.47,-1.54],[772,1401,0]
+ ];
+ const rows=[
+   ['mopedCream','bikeBlue','bikeTour'],
+   ['bikeCity','mopedWine','bikeBlue','mopedCream'],
+   ['mopedWine','bikeBlue','bikeCity'],
+   ['bikeTour','bikeBlue','mopedCream','bikeCity']
+ ];
+ for(const [i,[u,v,yaw]] of sites.entries()){
+   const models=rows[i%rows.length],w=models.length*bayWidth+.32,y=.093;
+   const x=u-.09*sin(yaw),z=v-.09*cos(yaw);
+   b.at(x,0,z,yaw,()=>{
+     for(let k=0;k<=models.length*2;k++)for(let j=-2;j<=2;j++){
+       const [px,pz]=b.world((k-models.length)*bayWidth*.5,j*.45);
+       if(!insideCampus(px,pz)||!s.clear(px,pz,.264)||abs(ground(px,pz))>.025)return;
+     }
+     b.box(0,.011,0,w-.004,.151,2.246,0x898981,M.GRANITE);
+     plaza(b,s,0,0,w,2.25,0xaaa79f,M.CONCRETE,y,false);
+     for(let k=0;k<=models.length;k++)b.floor((k-models.length*.5)*bayWidth,y+.006,0,.043,2,0xffdc8d,M.LINE);
+     b.floor(0,y+.006,-1,models.length*bayWidth+.043,.044,0xffdc8d,M.LINE);
+     bikeRack(s,x,z,yaw,y,models);
+   });
+ }
+}
 function xuefuBay(b,s){
  const p=xuefuRoad.c.at(142,xuefuRoad.half+1.15),yaw=p.yaw+PI/2;
  const y=.118+xuefuRoad.id*.00042;
- bikeRack(s,p.x,p.z,yaw,3,y);
+ bikeRack(s,p.x,p.z,yaw+PI,y,['mopedCream','bikeBlue','bikeTour']);
  b.at(p.x,0,p.z,yaw,()=>{
    // Stop the bay at the existing back kerb. Its top is flush with the
    // pavement, but no two horizontal faces occupy the same plane.
@@ -207,7 +233,7 @@ function xuefuBay(b,s){
 // Keep the rack off the pedestrian route and the title camera's sightline.
 function eastBlueBay(b,s,a){
  const x=1087,z=841,y=.078;
- bikeRack(s,x,z,-PI/2,3,y);
+ bikeRack(s,x,z,PI/2,y,['bikeCity','bikeBlue','mopedWine']);
  b.at(x,0,z,-PI/2,()=>{
    b.box(0,.019,0,3.76,.102,2.642,0x81868a,M.GRANITE);
    plaza(b,s,0,0,3.78,2.65,0x989591,M.CONCRETE,y,false);
@@ -217,7 +243,7 @@ function eastBlueBay(b,s,a){
      b.post(0,0,-.045,.035,1.803,0x7c868b,M.METAL,9);
      b.box(0,1.534,0,.462,.656,.049,0xf6f6ea,M.METAL);
      b.sign(0,1.629,.027,.421,.419,a.text('P',{h:64,bg:'#146b9b',font:'Arial'}));
-     label(b,a,'小蓝停放点',0,1.319,.029,.41,.095,{color:0x163d5a,pixels:39});
+     label(b,a,'非机动车停放区',0,1.319,.029,.423,.082,{color:0x163d5a,pixels:39});
      s.circle(...b.world(0,0),.082,y+1.89);
    });
  });
@@ -376,14 +402,7 @@ export function street(b,s,a) {
      }
     }
   }
-  if(!trail&&r.c.length>77){
-    for(let off=39;off<r.c.length-7;off+=103){
-     const side=R.chance(.5)?1:-1;
-     const p=r.c.at(off,side*(r.half+1.15));
-     bikeRack(s,p.x,p.z,p.yaw+side*PI/2,Math.floor(R(2,6)));
-    }
-  }
  }
- for(const [x,z,angle,n] of [[1082,830,PI/2,2],[993,915,-.8,3],[321,620,.2,4],[353,632,0,5],[916,1452,0,4],[905,966,.14,3],[932,965,-1,3],[418,475,0,3],[546,755,PI/2,4]])bikeRack(s,x,z,angle,n);
+ campusBays(b,s);
 }
 
